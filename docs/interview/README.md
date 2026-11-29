@@ -1,5 +1,8 @@
 # Interview and SQL practice
 
+- [MiniErp project defense and V3 scenarios](PROJECT_DEFENSE.md)
+- [50 câu hỏi V3 chuyên sâu: giải thích, source, ví dụ, đào sâu và đánh đổi](V3_50_QUESTIONS.md)
+- [Bilingual CV summary and project bullets](CV_PROJECT.md)
 - [50 C# / ASP.NET questions with answer outlines](CSHARP_ASPNET_50.md)
 - [50 SQL Server questions with answer outlines](SQL_SERVER_50.md)
 - [50 read-only SQL exercises](SQL_EXERCISES_50.sql)

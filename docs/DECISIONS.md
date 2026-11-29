@@ -1,5 +1,24 @@
 # Decisions
 
+## V3 reporting, assistant and release · 29 November 2026
+
+- Keep order-created cohorts, signed recognized invoices and posted cash separate. BI source/export uses the applied filters and same grants; warehouse workspace prunes nonoperational grants when Reports.View is absent. Missing historical line COGS remains unknown; whole-invoice totals may use their exact recorded cost when fully in scope. [E](V3_MILESTONE_E.md).
+- Assistant uses bounded typed read services and fixed, permission-bound guide sources. Server owns figures/links; provider can only explain and cite known IDs. Owner/grant checks apply again on history/replay/feedback/final response. SQL admission reserves cost before external HTTP, with no transaction held across HTTP; an uncertain dispatch retains reservation and is never retried automatically. Provider stays disabled until separately configured. [F](V3_MILESTONE_F.md).
+- Keep additive schema13 for rollback after feature data exists; do not downgrade through guarded history loss. Rehearse upgrades/restores under new MiniErp_Test names and compare history. Production templates separate runtime and migration credentials, do not seed and keep certificate verification enabled. No production deploy is implied by local acceptance. [G](V3_MILESTONE_G.md).
+
+## V3 warehouse · 28 November 2026
+
+Keep moving-average valuation per SKU/warehouse; FEFO selects physical lots only. Optional one-way lot activation requires zero stock/reservations everywhere and no open orders/editable warehouse drafts. Shared tracking locks precede normal writes; exclusive cutover precedes product checks. Preserve exact source lots for returns/reversals and reject legacy sources without lot evidence. Barcode identities freeze unit/factor and cannot be reassigned. [Rules and acceptance](V3_MILESTONE_D.md).
+
+## V3 quotation/pricing · 28 November 2026
+
+- Snapshot applied/reference prices, source ID/code, SKU/name, UOM/factor, explicit line/document discounts, net amount and payment/delivery terms. Retained commercial keys preserve snapshots on unrelated edits; refresh or changed customer/date/quantity uses current rules. Copies always reprice, while exact command retries return the prior draft.
+- Price precedence is customer, group, general; then priority, qualifying quantity, newest start and binary code order. Dates are inclusive. Use catalog sale price when no tier qualifies, including a valid zero price. Base UOM/factor 1 until C; never reinterpret old-unit tiers.
+- Compare the previewed applied/reference price, unit/factor and source token at save. Keep create identity independent of preview preconditions. Lock and create quotation-to-SO once, with the normal approval/credit process still ahead.
+- Allocate document discounts and partial fulfillment/return values through exact cumulative cents/ticks. Keep old order snapshot fields null. Use the same Domain/SQL arithmetic; changes to reporting, credit exposure and finance travel with those snapshots.
+- Serialize price-list/group writes against resolution with a transaction-owned application lock. Hold reference locks through commit. Catalog base-unit changes take the product write lock before usage checks and are rejected once an order/stock document exists. Archive unchanged price/member references without rewriting history.
+- Additive migrations 9–10, restrictive FKs, rowversions and guarded downgrade protect history. B caps 20 tiers/list and 30 members/group to retain complete structured audit snapshots. Pricing.Manage is independently assignable/admin-only by default. [Full contract and evidence](V3_MILESTONE_B.md).
+
 ## V2 milestone 3 · 27 November 2026
 
 - Exposure is current positive net receivable debt per order plus approved unbilled commitments. Partial fulfillment moves value between these components instead of counting it twice. Excess credit in another order does not finance the candidate. A zero limit is unlimited; equality with a positive limit is permitted.

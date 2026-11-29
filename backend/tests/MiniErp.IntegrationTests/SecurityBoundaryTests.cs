@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 using System.Xml.Linq;
 using MiniErp.Application;
 using MiniErp.Application.Auth;
@@ -129,6 +130,59 @@ public sealed class SecurityBoundaryTests(ErpFixture fixture)
             Assert.True(denied.Headers.Contains("X-Correlation-ID"));
         }
         finally { await Set(original.Permissions); }
+    }
+
+    [SqlServerFact]
+    public async Task Order_IDs_hide_inaccessible_modules_while_explicit_action_grants_keep_working()
+    {
+        using var admin = await fixture.AuthenticatedClientAsync();
+        var s = await SeedAsync(admin);
+        const string root = "/api/v1/orders/";
+        const int missing = int.MaxValue;
+        var sale = (await admin.GetFromJsonAsync<OrderDetail>(root + s.Sale))!;
+        using var sales = await UserAsync(admin, "Sales Staff");
+        async Task Missing(HttpResponseMessage response)
+        {
+            using (response)
+            {
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+                Assert.Equal("order_missing", (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
+            }
+        }
+        foreach (var id in new[] { s.Purchase, missing })
+        {
+            await Missing(await sales.GetAsync(root + id));
+            await Missing(await sales.PostAsJsonAsync(root + id + "/approve", new OrderVersion(sale.Order.Version)));
+        }
+        using var visible = await sales.GetAsync(root + s.Sale);
+        Assert.Equal(HttpStatusCode.OK, visible.StatusCode);
+        using var denied = await sales.PostAsJsonAsync(root + s.Sale + "/approve", new OrderVersion(sale.Order.Version));
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+
+        const string rolePath = "/api/v1/roles/Viewer";
+        var original = Assert.Single((await admin.GetFromJsonAsync<RoleAccess[]>("/api/v1/roles"))!, x => x.Name == "Viewer");
+        using var updated = await admin.PutAsJsonAsync(rolePath, new UpdateRoleRequest([Permissions.CreatePurchasing, Permissions.ApproveSales], original.Version));
+        var changed = await ReadAsync<RoleAccess>(updated);
+        try
+        {
+            using var operatorClient = await UserAsync(admin, "Viewer");
+            foreach (var id in new[] { s.Purchase, missing })
+                await Missing(await operatorClient.GetAsync(root + id + "/credit-exposure"));
+            using var exposure = await operatorClient.GetAsync(root + s.Sale + "/credit-exposure");
+            Assert.Equal(HttpStatusCode.OK, exposure.StatusCode);
+            var purchase = (await admin.GetFromJsonAsync<OrderDetail>(root + s.Purchase))!;
+            using var created = await operatorClient.PostAsJsonAsync(root, new OrderInput(Guid.NewGuid(), OrderKind.Purchase,
+                purchase.Order.PartnerId, purchase.Order.WarehouseId, null, [new(s.Product, 1, 10)]));
+            var draft = await ReadAsync<OrderDetail>(created);
+            await Missing(await operatorClient.GetAsync(root + draft.Order.Id));
+            using var submitted = await operatorClient.PostAsJsonAsync(root + draft.Order.Id + "/submit", new OrderVersion(draft.Order.Version));
+            Assert.Equal(OrderStatus.PendingApproval, (await ReadAsync<OrderDetail>(submitted)).Order.Status);
+        }
+        finally
+        {
+            using var restore = await admin.PutAsJsonAsync(rolePath, new UpdateRoleRequest(original.Permissions, changed.Version));
+            await ReadAsync<RoleAccess>(restore);
+        }
     }
 
     private async Task<HttpClient> UserAsync(HttpClient admin, string role)

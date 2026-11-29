@@ -1,4 +1,5 @@
 import { DocumentTimeline } from '../../components/document-workflow'
+import { UnitQuantity } from '../../components/product-unit-select'
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import type { ColumnDef } from '@tanstack/react-table'
 import { ArrowLeft, ArrowRight, Plus, Search, Printer } from 'lucide-react'
@@ -13,6 +14,7 @@ import { queryClient } from '../../lib/query'
 import { useDebouncedValue } from '../../lib/use-debounced-value'
 import { StockForm } from './stock-form'
 import { useLookupOptions } from '../catalog/listing'
+import type { LotRow } from '../lots/lot-editor'
 
 const root = '/inventory'
 const docPath = '/ton-kho/chung-tu'
@@ -28,7 +30,9 @@ type Movement = { id: number; documentId: number; documentNumber: string; wareho
   balanceAfter: number; postedAt: string }
 export type StockDocument = { version: string; id: number; number: string; kind: number; status: number; warehouseId: string;
   warehouseName: string; destinationName: string | null; createdAt: string; postedAt: string | null; reversesId: number | null }
-type StockLine = { productId: string; sku: string; productName: string; quantity: number; unitCost: number | null }
+type StockLine = { productId: string; sku: string; productName: string; quantity: number; unitCost: number | null
+  unitId?: string | null; baseUnitId?: string | null; unitName?: string | null; unitFactor?: number | null
+  enteredQuantity?: number | null; enteredUnitCost?: number | null; lots?: LotRow[] | null }
 export type StockDetail = { history?: { action: string; atUtc: string; actorName: string; reason: string | null }[]; document: StockDocument; note: string | null; destinationId: string | null; lines: StockLine[] }
 
 function warehouseQuery(warehouse: string, page: number) {
@@ -64,11 +68,13 @@ const balanceColumns: ColumnDef<Balance>[] = [
 
 export function InventoryPage() {
   const [page, setPage] = useState(1)
-  const [warehouse, setWarehouse] = useState('')
-  const [term, setTerm] = useState('')
-  const [low, setLow] = useState(false)
+  const [filters] = useSearchParams()
+  const [warehouse, setWarehouse] = useState(filters.get('warehouseId') ?? '')
+  const [term, setTerm] = useState(filters.get('search') ?? '')
+  const [low, setLow] = useState(filters.get('lowOnly') === 'true')
   const search = useDebouncedValue(term)
   const params = warehouseQuery(warehouse, page)
+  if (filters.get('productId')) params.set('productId', filters.get('productId')!)
   if (search) params.set('search', search)
   if (low) params.set('lowOnly', 'true')
 
@@ -274,11 +280,30 @@ function StockDocumentContent({ profile }: { profile: Profile }) {
       <table aria-label="Dòng chứng từ">
         <thead><tr><th scope="col">SKU</th><th scope="col">Sản phẩm</th><th scope="col">Số lượng</th><th scope="col">Đơn giá nhập</th></tr></thead>
         <tbody>{lines.map(line => <tr key={line.productId}>
-          <td>{line.sku}</td><td>{line.productName}</td><td>{formatQuantity(line.quantity)}</td>
-          <td>{line.unitCost === null ? '—' : formatMoney(line.unitCost)}</td>
+          <td>{line.sku}</td><td>{line.productName}</td><td><UnitQuantity {...line} /></td>
+          <td>{formatMoney(line.enteredUnitCost ?? line.unitCost)}</td>
         </tr>)}</tbody>
       </table>
     </div>
+    {lines.some(line => line.lots?.length) && <section className="panel record-panel">
+      <h2>Phân bổ lô hàng</h2>
+      <p className="muted">Số lượng theo đơn vị tồn kho cơ sở. Chọn mã lô để xem nguồn nhập, xuất và các kho liên quan.</p>
+      {lines.filter(line => line.lots?.length).map(line => <div key={line.productId}>
+        <h3 className="mt-4">{line.sku} · {line.productName}</h3>
+        <div className="table-scroll" role="region" aria-label={'Lô của ' + line.sku} tabIndex={0}>
+          <table aria-label={'Lô của ' + line.sku}>
+            <thead><tr><th scope="col">Lô</th><th scope="col">Kho</th><th scope="col">{document.kind === 5 ? 'Số đếm' : 'Số lượng'}</th>
+              <th scope="col">Hạn dùng</th></tr></thead>
+            <tbody>{line.lots?.map((lot, index) => <tr key={lot.lotCode + '-' + index}>
+              <td>{lot.lotId ? <Link className="record-link" to={'/lo-hang/' + lot.lotId + (lot.warehouseId ? '?warehouseId=' + lot.warehouseId : '')}>{lot.lotCode}</Link> : lot.lotCode}</td>
+              <td>{!lot.warehouseId || lot.warehouseId === document.warehouseId ? document.warehouseName : document.destinationName}</td>
+              <td className="number">{formatQuantity(document.kind === 5 ? lot.quantity : lot.quantityDelta ?? lot.quantity)}</td>
+              <td>{lot.expiryDate ? lot.expiryDate.split('-').reverse().join('/') : 'Không đặt hạn'}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </div>)}
+    </section>}
     <DocumentTimeline title="Lịch sử chứng từ" history={query.data.history} />
   </>
 }

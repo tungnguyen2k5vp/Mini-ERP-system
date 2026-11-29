@@ -8,7 +8,9 @@ import { api, type Page, type Profile } from '../../lib/api'
 import { useDebouncedValue } from '../../lib/use-debounced-value'
 import { useLookupOptions } from '../catalog/listing'
 import { businessDate, calendarDate, date, money } from '../../lib/format'
+import { roleLabel } from '../../lib/labels'
 import { StockReconciliation } from './stock-reconciliation'
+import { AuditChanges, type AuditEvent } from './audit-changes'
 
 type Dashboard = {
   metrics: { key: string; label: string; value: number; unit: string; href: string }[]
@@ -29,16 +31,7 @@ type Stock = {
   lastMovementAtUtc: string | null
   minimumStock: number
 }
-type Audit = {
-  id: number
-  timestampUtc: string
-  actor: string
-  action: string
-  entity: string
-  entityId: string
-  result: string
-  correlationId: string
-}
+type Audit = AuditEvent
 const kindLabels: Record<string, string> = {
   product: 'Sản phẩm',
   sales: 'Đơn bán',
@@ -72,8 +65,19 @@ const auditActions: Record<string, string> = {
   Logout: 'Đăng xuất',
   'Finance.Payment': 'Ghi sổ thanh toán',
   'Finance.Refund': 'Hoàn tiền',
+  EditOrder: 'Sửa đơn hàng', rejectOrder: 'Từ chối đơn', 'return-for-revisionOrder': 'Yêu cầu sửa đơn',
+  EditStockDocument: 'Sửa phiếu kho', UpdateUserAccess: 'Thay đổi quyền người dùng',
+  UpdateRoleGrants: 'Thay đổi quyền vai trò', ChangeCreditLimit: 'Đổi hạn mức tín dụng',
+  SetInitialCreditLimit: 'Thiết lập hạn mức', ReversePayment: 'Đảo thanh toán',
+  CreatePriceList: 'Tạo bảng giá', UpdatePriceList: 'Sửa bảng giá',
+  CreateCustomerGroup: 'Tạo nhóm khách hàng', UpdateCustomerGroup: 'Sửa nhóm khách hàng',
+  UpdateProductUnit: 'Sửa quy cách sản phẩm', SaveInventoryPolicy: 'Lưu chính sách tồn kho',
+  CreateInventoryPolicy: 'Thiết lập chính sách tồn kho', UpdateInventoryPolicy: 'Sửa chính sách tồn kho', CreatePlanningDrafts: 'Lập đơn mua từ hoạch định',
 }
 const entityLabels: Record<string, string> = {
+  Quotation: 'Báo giá',
+  PriceList: 'Bảng giá', CustomerGroup: 'Nhóm khách hàng',
+  InventoryPolicy: 'Chính sách tồn kho', PlanningBatch: 'Đề xuất nhập hàng',
   Order: 'Đơn hàng',
   Product: 'Sản phẩm',
   Customer: 'Khách hàng',
@@ -139,9 +143,10 @@ function Period({
 export function DashboardPage({ profile }: { profile: Profile }) {
   const period = usePeriod()
   const [chartDay, setChartDay] = useState('')
+  const workspace = !profile.permissions.includes('Reports.View')
   const query = useQuery({
-    queryKey: ['dashboard', period.parameters],
-    queryFn: ({ signal }) => api<Dashboard>('/reports/dashboard?' + period.parameters, { signal }),
+    queryKey: ['dashboard', profile.id, profile.permissions, workspace, period.parameters],
+    queryFn: ({ signal }) => api<Dashboard>((workspace ? '/reports/workspace?' : '/reports/dashboard?') + period.parameters, { signal }),
   })
   const chartPoints = query.data?.trend.slice(-14) ?? []
   const chartMaximum = Math.max(
@@ -162,11 +167,21 @@ export function DashboardPage({ profile }: { profile: Profile }) {
         <div>
           <h1>Tổng quan hoạt động</h1>
           <p className="page-description">
-            {today} · Xin chào {profile.displayName}
+            {today} · {profile.roles.map(roleLabel).join(', ')} · Xin chào {profile.displayName}
           </p>
         </div>
         <Period period={period} />
       </header>
+      <nav className="action-row mb-4" aria-label="Lối tắt theo nhiệm vụ">
+        {[
+          { grant: 'Sales.Create', href: '/bao-gia/moi', label: 'Lập báo giá' },
+          { grant: 'Purchasing.Create', href: '/mua-hang/moi', label: 'Lập đơn mua' },
+          { grant: 'Inventory.Post', href: '/ton-kho/chung-tu/moi', label: 'Lập phiếu kho' },
+          { grant: 'Finance.View', href: '/tai-chinh?tab=aging', label: 'Theo dõi tuổi nợ' },
+          { grant: 'System.Users', href: '/nguoi-dung', label: 'Quản lý tài khoản' },
+          { grant: 'Inventory.View', href: '/lo-hang?expiryState=expiring', label: 'Kiểm tra lô sắp hết hạn' },
+        ].filter(link => profile.permissions.includes(link.grant)).map(link => <Link className="record-link" key={link.href} to={link.href}>{link.label} <ArrowUpRight size={14} aria-hidden className="inline" /></Link>)}
+      </nav>
       <ErrorNotice error={query.error} />
       {query.isPending ? (
         <Loading />
@@ -293,7 +308,7 @@ export function DashboardPage({ profile }: { profile: Profile }) {
                 </section>
               )}
             </div>
-            {profile.permissions.includes('Reports.Sensitive') &&
+            {!workspace && profile.permissions.includes('Reports.Sensitive') &&
               profile.permissions.includes('Sales.View') && (
                 <section id="financial-report" className="panel section-gap">
                   <h2>Doanh thu, giá vốn & lợi nhuận</h2>
@@ -383,9 +398,10 @@ export function DashboardPage({ profile }: { profile: Profile }) {
 export function ReportsPage({ profile }: { profile: Profile }) {
   const [params] = useSearchParams()
   const currentDiagnostics = params.get('view') === 'reconciliation'
+  const sourceProductId = currentDiagnostics ? params.get('productId') : null
   const period = usePeriod({ from: params.get('from'), to: params.get('to') })
   const [page, setPage] = useState(1)
-  const [warehouse, setWarehouse] = useState('')
+  const [warehouse, setWarehouse] = useState(() => params.get('warehouseId') ?? '')
   const [filter, setFilter] = useState(
     params.get('filter') === 'low' || params.get('filter') === 'slow'
       ? params.get('filter')!
@@ -478,7 +494,7 @@ export function ReportsPage({ profile }: { profile: Profile }) {
       </div>
       <ErrorNotice error={(currentDiagnostics ? null : query.error) ?? warehouses.error} />
       {currentDiagnostics ? (
-        <StockReconciliation key={warehouse} warehouseId={warehouse} />
+        <StockReconciliation key={warehouse + ':' + sourceProductId} warehouseId={warehouse} productId={sourceProductId} />
       ) : query.isPending ? (
         <Loading />
       ) : (
@@ -535,15 +551,20 @@ export function ReportsPage({ profile }: { profile: Profile }) {
 }
 
 export function AuditPage() {
+  const [params] = useSearchParams()
   const period = usePeriod()
-  const [text, setText] = useState('')
+  const [text, setText] = useState(params.get('search') ?? '')
   const search = useDebouncedValue(text)
   const [page, setPage] = useState(1)
+  const [actorText, setActorText] = useState('')
+  const actor = useDebouncedValue(actorText)
+  const [entity, setEntity] = useState(params.get('entity') ?? '')
+  const [timeline, setTimeline] = useState(false)
   const query = useQuery({
-    queryKey: ['audit', period.parameters, page, search],
+    queryKey: ['audit', period.parameters, page, search, actor, entity],
     queryFn: ({ signal }) =>
       api<Page<Audit>>(
-        `/audit?${period.parameters}&page=${page}&pageSize=20&search=${encodeURIComponent(search)}`,
+        `/audit?${period.parameters}&page=${page}&pageSize=20&search=${encodeURIComponent(search)}&actor=${encodeURIComponent(actor)}&entity=${encodeURIComponent(entity)}`,
         { signal },
       ),
   })
@@ -552,7 +573,7 @@ export function AuditPage() {
       <header className="page-heading">
         <div>
           <h1>Nhật ký hệ thống</h1>
-          <p className="page-description">Theo dõi thao tác và mã đối chiếu để truy vết.</p>
+          <p className="page-description">Theo dõi ai đã thay đổi dữ liệu, giá trị trước và sau, cùng chứng từ gốc.</p>
         </div>
         <Period period={period} onChange={() => setPage(1)} />
       </header>
@@ -571,13 +592,24 @@ export function AuditPage() {
             }}
           />
         </label>
+        <label className="filter-select"><span className="sr-only">Người thực hiện</span>
+          <input aria-label="Người thực hiện" placeholder="Tên người thực hiện" maxLength={100} value={actorText}
+            onChange={event => { setActorText(event.target.value); setPage(1) }} /></label>
+        <label className="filter-select"><span className="sr-only">Loại bản ghi</span>
+          <select aria-label="Loại bản ghi" value={entity} onChange={event => { setEntity(event.target.value); setPage(1) }}>
+            <option value="">Mọi loại bản ghi</option>
+            {Object.entries(entityLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select></label>
+        <button className="button button-outline" type="button" aria-pressed={timeline} onClick={() => setTimeline(!timeline)}>
+          {timeline ? 'Xem dạng bảng' : 'Xem dòng thời gian'}
+        </button>
       </div>
       <ErrorNotice error={query.error} />
       {query.isPending ? (
         <Loading />
       ) : (
         query.data && (
-          <DataTable
+          <><div hidden={timeline}><DataTable
             label="Nhật ký hệ thống"
             page={query.data}
             onPage={setPage}
@@ -619,8 +651,25 @@ export function AuditPage() {
                       : row.original.result,
               },
               { accessorKey: 'correlationId', header: 'Mã đối chiếu' },
+              { id: 'changes', header: 'Thay đổi', cell: ({ row }) => <details>
+                <summary>Xem chi tiết</summary><AuditChanges entry={row.original} />
+              </details> },
             ]}
-          />
+          /></div>{timeline && <>
+            <ol className="audit-timeline" aria-label="Dòng thời gian thay đổi">
+              {query.data.items.map(entry => <li key={entry.id} className="panel">
+                <p className="muted"><time dateTime={entry.timestampUtc}>{date(entry.timestampUtc)}</time> · {entry.actor}</p>
+                <h2>{auditActions[entry.action] ?? entry.action} · {entityLabels[entry.entity] ?? entry.entity}</h2>
+                <details><summary>Xem chi tiết thay đổi</summary><AuditChanges entry={entry} /></details>
+              </li>)}
+            </ol>
+            {!query.data.items.length && <p className="empty-state">Không có nhật ký trong bộ lọc đã chọn.</p>}
+            <nav className="table-toolbar" aria-label="Phân trang dòng thời gian">
+              <button className="button button-outline" disabled={page === 1} onClick={() => setPage(page - 1)}>Trang trước</button>
+              <span>Trang {page} · {query.data.total} sự kiện</span>
+              <button className="button button-outline" disabled={page * 20 >= query.data.total} onClick={() => setPage(page + 1)}>Trang sau</button>
+            </nav>
+          </>}</>
         )
       )}
     </>

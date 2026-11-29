@@ -8,6 +8,9 @@ const actions: Record<string, string> = {
   FulfillOrder: 'Thực hiện đơn', ReturnOrder: 'Trả hàng', ReverseFulfillment: 'Đảo giao dịch',
   CreateStockDocument: 'Lập nháp', EditStockDocument: 'Sửa nháp',
   PostStockDocument: 'Ghi sổ', CancelStockDocument: 'Hủy nháp', ReverseStockDocument: 'Đảo chứng từ',
+  CreateQuotation: 'Lập báo giá', EditQuotation: 'Sửa báo giá', submitQuotation: 'Gửi duyệt báo giá',
+  approveQuotation: 'Duyệt báo giá', rejectQuotation: 'Từ chối báo giá', 'request-revisionQuotation': 'Yêu cầu chỉnh sửa',
+  'mark-sentQuotation': 'Ghi nhận gửi khách', acceptQuotation: 'Khách hàng chấp nhận', convertQuotation: 'Tạo đơn bán', cancelQuotation: 'Hủy báo giá',
 }
 
 type Event = { action: string; atUtc: string; actorName: string | null; reason: string | null }

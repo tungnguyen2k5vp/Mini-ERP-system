@@ -9,8 +9,10 @@ internal sealed class ApiErrors(ILogger<ApiErrors> logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext http, Exception error, CancellationToken ct)
     {
+        var sqlConflict = SqlConflict(error);
         var (status, code, title, message) = error switch
         {
+            ErpException { Code: "assistant_quota" } e => (429, e.Code, "Đã đạt giới hạn sử dụng.", e.Message),
             ErpException e => (e.Kind switch
             {
                 FailureKind.Invalid => 400,
@@ -22,7 +24,7 @@ internal sealed class ApiErrors(ILogger<ApiErrors> logger) : IExceptionHandler
                 "Dữ liệu đã thay đổi. Tải lại trước khi thử lại."),
             DbUpdateException { InnerException: SqlException { Number: 2601 or 2627 } } =>
                 (409, "duplicate_record", "Dữ liệu đã tồn tại.", "Kiểm tra mã hoặc chứng từ liên quan."),
-            _ when IsSqlConflict(error) =>
+            _ when sqlConflict is not null =>
                 (409, "transaction_conflict", "Xung đột giao dịch.", "Tải lại dữ liệu và thử lại."),
             BadHttpRequestException bad => (bad.StatusCode, "invalid_request", "Yêu cầu không hợp lệ.",
                 "Kiểm tra dữ liệu gửi lên."),
@@ -35,19 +37,22 @@ internal sealed class ApiErrors(ILogger<ApiErrors> logger) : IExceptionHandler
             logger.LogError("Unhandled error {ErrorType} in {Method} {Path} with {CorrelationId}",
                 error.GetType().Name, http.Request.Method, http.Request.Path, http.TraceIdentifier);
         }
+        if (sqlConflict is not null)
+            logger.LogWarning("SQL conflict {SqlErrorNumber} in {Method} {Path} ({CorrelationId})",
+                sqlConflict.Number, http.Request.Method, http.Request.Path, http.TraceIdentifier);
 
         await Results.Problem(statusCode: status, title: title, detail: message,
             extensions: new Dictionary<string, object?> { ["code"] = code }).ExecuteAsync(http);
         return true;
     }
 
-    private static bool IsSqlConflict(Exception? error)
+    private static SqlException? SqlConflict(Exception? error)
     {
         while (error is not null)
         {
-            if (error is SqlException { Number: 1205 or -2 or 51001 }) return true;
+            if (error is SqlException { Number: 1205 or -2 or 51001 } sql) return sql;
             error = error.InnerException;
         }
-        return false;
+        return null;
     }
 }

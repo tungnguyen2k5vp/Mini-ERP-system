@@ -27,6 +27,8 @@ public sealed record LookupInput(
 
 public sealed record LookupResponse(Guid Id, string Code, string Name, bool IsActive, byte[] Version);
 public sealed record LookupOption(Guid Id, string Name, bool IsActive);
+public sealed record ProductChoice(Guid Id, string Sku, string Name, string UnitName,
+    bool IsActive, decimal? PurchasePrice, decimal SalePrice, Guid UnitId = default);
 
 /// <summary>Supplier or customer master data. The URL determines the partner type.</summary>
 public sealed record PartnerInput(

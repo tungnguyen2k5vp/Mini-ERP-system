@@ -1,3 +1,4 @@
+import { selectProduct } from './product'
 import { randomBytes } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
@@ -38,8 +39,7 @@ test('credit override, real shipment, payment reversal retry and signed partner 
   await page.goto('/ban-hang/moi')
   await page.getByLabel('Khách hàng', { exact: true }).selectOption({ label: name })
   await page.getByLabel('Kho thực hiện').selectOption({ label: 'Kho Hà Nội' })
-  const product = page.getByLabel('Sản phẩm 1', { exact: true })
-  await product.selectOption((await product.getByRole('option', { name: /^VP-01-02/ }).getAttribute('value'))!)
+  await selectProduct(page, 'VP-01-02')
   await page.getByLabel('Số lượng', { exact: true }).fill('1')
   await page.getByLabel('Đơn giá (VND)', { exact: true }).fill('30000')
   await page.getByRole('button', { name: 'Lưu đơn nháp', exact: true }).click()
@@ -137,7 +137,7 @@ test('manager without credit override cannot approve an over-limit sale', async 
   await page.goto('/ban-hang/moi')
   await page.getByLabel('Khách hàng', { exact: true }).selectOption({ label: customer })
   await page.getByLabel('Kho thực hiện').selectOption({ index: 1 })
-  await page.getByLabel('Sản phẩm 1', { exact: true }).selectOption({ index: 1 })
+  await selectProduct(page)
   await page.getByLabel('Đơn giá (VND)', { exact: true }).fill('30000')
   await page.getByRole('button', { name: 'Lưu đơn nháp', exact: true }).click()
   await expect(page.getByRole('heading', { name: /^SO-/ })).toBeVisible()

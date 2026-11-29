@@ -1,7 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { KeyRound, ShieldCheck, UserRound } from 'lucide-react'
+import { BookOpen, KeyRound, ShieldCheck, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { Link } from 'react-router'
 import type { z } from 'zod'
 import { ErrorNotice } from '../../components/feedback'
 import { Button } from '../../components/ui/button'
@@ -22,6 +23,7 @@ export function ProfilePage({ profile }: { profile: Profile }) {
   return <>
     <header className="page-heading">
       <div><h1>Tài khoản của tôi</h1><p className="page-description">Xem thông tin đăng nhập và quyền làm việc của bạn.</p></div>
+      <Button asChild variant="outline"><Link to="/huong-dan"><BookOpen size={17} aria-hidden /> Hướng dẫn vai trò</Link></Button>
     </header>
     <div className="profile-grid">
       <section className="panel">

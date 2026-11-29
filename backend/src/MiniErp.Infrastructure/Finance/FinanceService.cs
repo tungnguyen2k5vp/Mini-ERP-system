@@ -18,6 +18,7 @@ public sealed class FinanceService(ErpDbContext db, TimeProvider clock) : IFinan
         if (source.StockDocumentId <= 0 || source.OrderId <= 0 || string.IsNullOrWhiteSpace(source.OrderNumber) || source.OrderNumber.Length > 64 ||
             !Enum.IsDefined(source.Direction) || source.OccurredAtUtc.Kind != DateTimeKind.Utc)
             throw ErpException.Invalid("invalid_finance_source", "Nguồn hóa đơn không hợp lệ.");
+        if (source.PaymentTermsDays is < 0 or > 365) throw ErpException.Invalid("invalid_payment_terms", "Điều khoản thanh toán không hợp lệ.");
         Money.Validate(source.Amount, true);
         Money.Validate(source.CostAmount, true);
         var prior=db.Set<FinanceInvoice>().Local.SingleOrDefault(x=>x.StockDocumentId==source.StockDocumentId)
@@ -39,7 +40,7 @@ public sealed class FinanceService(ErpDbContext db, TimeProvider clock) : IFinan
         db.Add(new FinanceInvoice { StockDocumentId = source.StockDocumentId, OrderId = source.OrderId,
             OrderNumber = source.OrderNumber, PartnerId = source.PartnerId, Direction = source.Direction,
             IsCredit = source.IsCredit, Amount = source.Amount, CostAmount = source.CostAmount,
-            IssuedAtUtc = source.OccurredAtUtc, DueAtUtc = source.OccurredAtUtc.AddDays(partner.PaymentTermsDays) });
+            IssuedAtUtc = source.OccurredAtUtc, DueAtUtc = source.OccurredAtUtc.AddDays(source.PaymentTermsDays ?? partner.PaymentTermsDays) });
     }
 
     public Task<Page<InvoiceRow>> InvoicesAsync(FinanceDirection? direction,Guid? partnerId,int page,int size,CancellationToken ct,long? invoiceId=null)=>

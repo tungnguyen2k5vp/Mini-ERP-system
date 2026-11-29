@@ -153,6 +153,135 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                     b.ToTable("UserTokens", "auth");
                 });
 
+            modelBuilder.Entity("MiniErp.Domain.Assistant.AssistantConversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(12)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId", "CreatedAtUtc", "Id");
+
+                    b.ToTable("Conversations", "assistant", t =>
+                        {
+                            t.HasCheckConstraint("CK_AssistantConversations_Mode", "[Mode] IN ('knowledge','business','inventory')");
+                        });
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Assistant.AssistantTurn", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("ActualCostUsd")
+                        .HasPrecision(24, 8)
+                        .HasColumnType("decimal(24,8)");
+
+                    b.Property<string>("Answer")
+                        .HasMaxLength(3000)
+                        .HasColumnType("nvarchar(3000)");
+
+                    b.Property<DateTime?>("AttemptedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("BudgetAnomaly")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("CitationIdsJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DeadlineUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EvidenceJson")
+                        .HasMaxLength(24576)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(40)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("RequiredGrantsJson")
+                        .IsRequired()
+                        .HasMaxLength(1600)
+                        .HasColumnType("nvarchar(1600)");
+
+                    b.Property<decimal>("ReservedCostUsd")
+                        .HasPrecision(24, 8)
+                        .HasColumnType("decimal(24,8)");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int?>("Vote")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AttemptedAtUtc");
+
+                    b.HasIndex("ConversationId", "RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("ConversationId", "CreatedAtUtc", "Id");
+
+                    b.HasIndex("ConversationId", "Status", "DeadlineUtc");
+
+                    b.ToTable("Turns", "assistant", t =>
+                        {
+                            t.HasCheckConstraint("CK_AssistantTurns_Cost", "[ReservedCostUsd]>=0 AND ([ActualCostUsd] IS NULL OR [ActualCostUsd]>=0)");
+
+                            t.HasCheckConstraint("CK_AssistantTurns_Status", "[Status] BETWEEN 1 AND 6 AND (([Status] IN (1,2) AND [CompletedAtUtc] IS NULL) OR ([Status] IN (3,4,5,6) AND [CompletedAtUtc] IS NOT NULL)) AND ([Status]<>2 OR [AttemptedAtUtc] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_AssistantTurns_Vote", "[Vote] IS NULL OR ([Status]=3 AND [Vote] IN (-1,1))");
+                        });
+                });
+
             modelBuilder.Entity("MiniErp.Domain.Catalog.BusinessPartner", b =>
                 {
                     b.Property<Guid>("Id")
@@ -339,6 +468,89 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MiniErp.Domain.Catalog.ProductBarcode", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(80)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(80)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<Guid>("BaseUnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("UnitFactor")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("UnitKind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Code");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("UnitKind", "BaseUnitId");
+
+                    b.HasIndex("UnitKind", "UnitId");
+
+                    b.ToTable("ProductBarcodes", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProductBarcodes_Code", "DATALENGTH([Code]) BETWEEN 1 AND 80 AND DATALENGTH([Code]) = LEN([Code]) AND [Code] NOT LIKE '%[^!-~]%'");
+
+                            t.HasCheckConstraint("CK_ProductBarcodes_Unit", "[UnitKind] = 2 AND [UnitFactor] > 0 AND [UnitFactor] <= 999999999999 AND ([BaseUnitId] <> [UnitId] OR [UnitFactor] = 1)");
+                        });
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Catalog.ProductUnit", b =>
+                {
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Factor")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<byte>("UnitKind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("ProductId", "UnitId");
+
+                    b.HasIndex("UnitKind", "UnitId");
+
+                    b.ToTable("ProductUnits", "catalog", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProductUnits_Factor", "[Factor]>0 AND [Factor]<=999999999999 AND [UnitKind]=2");
+                        });
+                });
+
             modelBuilder.Entity("MiniErp.Domain.Finance.FinanceInvoice", b =>
                 {
                     b.Property<long>("Id")
@@ -516,6 +728,296 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                     b.ToTable("PaymentReversals", "finance");
                 });
 
+            modelBuilder.Entity("MiniErp.Domain.Inventory.InventoryLot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateOnly?>("ExpiryDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ManufactureDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId", "Code")
+                        .IsUnique();
+
+                    b.ToTable("Lots", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("CK_Lots_Code", "DATALENGTH([Code]) BETWEEN 1 AND 64 AND [Code] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^A-Z0-9._/-]%' AND DATALENGTH([Code])=LEN([Code])");
+
+                            t.HasCheckConstraint("CK_Lots_Dates", "[ManufactureDate] IS NULL OR [ExpiryDate] IS NULL OR [ManufactureDate]<=[ExpiryDate]");
+                        });
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Inventory.InventoryPolicy", b =>
+                {
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LeadDays")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Maximum")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal>("Minimum")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal>("MinimumOrderQuantity")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<Guid?>("PreferredSupplierId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("PurchaseMultiple")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal>("ReorderPoint")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal>("Safety")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<byte>("SupplierKind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<decimal>("Target")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<byte>("WarehouseKind")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("WarehouseId", "ProductId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("SupplierKind", "PreferredSupplierId");
+
+                    b.HasIndex("WarehouseKind", "WarehouseId");
+
+                    b.ToTable("Policies", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("CK_InventoryPolicies_Replenishment", "[LeadDays] BETWEEN 0 AND 365 AND [PurchaseMultiple]>0 AND [MinimumOrderQuantity]>0 AND [MinimumOrderQuantity] + (([PurchaseMultiple]-[MinimumOrderQuantity]%NULLIF([PurchaseMultiple],0))%NULLIF([PurchaseMultiple],0)) <= [Maximum]");
+
+                            t.HasCheckConstraint("CK_InventoryPolicies_Thresholds", "[Minimum]>=0 AND [Minimum]<=[ReorderPoint] AND [Safety]>=0 AND [Safety]<=[ReorderPoint] AND [ReorderPoint]<=[Target] AND [Target]<=[Maximum] AND [Maximum]<=999999999999");
+
+                            t.HasCheckConstraint("CK_InventoryPolicies_Types", "[WarehouseKind]=3 AND [SupplierKind]=2");
+                        });
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Inventory.LotBalance", b =>
+                {
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("LotId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("OnHand")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("WarehouseId", "ProductId", "LotId");
+
+                    b.HasIndex("ProductId", "LotId");
+
+                    b.ToTable("LotBalances", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("CK_LotBalances_Quantity", "[OnHand] BETWEEN 0 AND 999999999999");
+                        });
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Inventory.LotMovement", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("BalanceAfter")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("LotId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("PostedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("QuantityDelta")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId", "ProductId");
+
+                    b.HasIndex("LotId", "Id");
+
+                    b.HasIndex("DocumentId", "WarehouseId", "LotId")
+                        .IsUnique();
+
+                    b.HasIndex("WarehouseId", "ProductId", "Id");
+
+                    b.HasIndex("WarehouseId", "ProductId", "LotId");
+
+                    b.ToTable("LotMovements", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("CK_LotMovements_Quantity", "[QuantityDelta]<>0 AND [QuantityDelta] BETWEEN -999999999999 AND 999999999999 AND [BalanceAfter] BETWEEN 0 AND 999999999999");
+                        });
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Inventory.LotTracking", b =>
+                {
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("EnabledAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("ProductId");
+
+                    b.ToTable("LotTracking", "inventory");
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Inventory.PlanningBatch", b =>
+                {
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
+                    b.Property<DateOnly>("UntilDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("RequestId");
+
+                    b.ToTable("PlanningBatches", "inventory");
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Inventory.PlanningBatchItem", b =>
+                {
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("PolicyVersion")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("binary(8)")
+                        .IsFixedLength();
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<Guid>("SupplierId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("SupplierKind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("OrderId", "ProductId");
+
+                    b.HasIndex("SupplierKind", "SupplierId");
+
+                    b.HasIndex("WarehouseId", "ProductId");
+
+                    b.ToTable("PlanningBatchItems", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("CK_PlanningBatchItems_Values", "[Quantity]>0 AND [Quantity]<=999999999999 AND [SupplierKind]=2");
+                        });
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Inventory.PlanningBatchOrder", b =>
+                {
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("OrderId");
+
+                    b.HasIndex("RequestId");
+
+                    b.ToTable("PlanningBatchOrders", "inventory");
+                });
+
             modelBuilder.Entity("MiniErp.Domain.Inventory.StockBalance", b =>
                 {
                     b.Property<Guid>("WarehouseId")
@@ -650,9 +1152,20 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("BaseUnitId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<byte[]>("CountVersion")
                         .HasMaxLength(8)
                         .HasColumnType("varbinary(8)");
+
+                    b.Property<decimal?>("EnteredQuantity")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal?>("EnteredUnitCost")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
 
                     b.Property<decimal?>("PostedSalesCost")
                         .HasPrecision(19, 2)
@@ -677,15 +1190,66 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                         .HasPrecision(19, 4)
                         .HasColumnType("decimal(19,4)");
 
+                    b.Property<decimal?>("UnitFactor")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<Guid?>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("UnitName")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
                     b.HasKey("DocumentId", "ProductId");
 
+                    b.HasIndex("BaseUnitId");
+
                     b.HasIndex("ProductId");
+
+                    b.HasIndex("UnitId");
 
                     b.ToTable("DocumentLines", "inventory", t =>
                         {
                             t.HasCheckConstraint("CK_StockLines_Cost", "[UnitCost] IS NULL OR [UnitCost] >= 0");
 
                             t.HasCheckConstraint("CK_StockLines_PostedSalesCost", "[PostedSalesCost] IS NULL OR [PostedSalesCost] >= 0");
+
+                            t.HasCheckConstraint("CK_StockLines_Units", "[UnitId] IS NULL OR ([UnitFactor]>0 AND [EnteredQuantity] IS NOT NULL AND [Quantity]=[EnteredQuantity]*[UnitFactor])");
+                        });
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Inventory.StockLotAllocation", b =>
+                {
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("LotCode")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateOnly?>("ExpiryDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ManufactureDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.HasKey("DocumentId", "ProductId", "LotCode");
+
+                    b.ToTable("StockLotAllocations", "inventory", t =>
+                        {
+                            t.HasCheckConstraint("CK_StockLotAllocations_Dates", "[ManufactureDate] IS NULL OR [ExpiryDate] IS NULL OR [ManufactureDate]<=[ExpiryDate]");
+
+                            t.HasCheckConstraint("CK_StockLotAllocations_Quantity", "[Quantity] BETWEEN 0 AND 999999999999");
                         });
                 });
 
@@ -748,6 +1312,75 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MiniErp.Domain.Orders.CustomerGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("CreatePayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("CreatedBy");
+
+                    b.ToTable("CustomerGroups", "orders", t =>
+                        {
+                            t.HasCheckConstraint("CK_CustomerGroups_Code", "[Code] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^A-Z0-9._-]%' AND LEN([Code]) BETWEEN 2 AND 32 AND DATALENGTH([Code]) = LEN([Code])");
+                        });
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Orders.CustomerGroupMember", b =>
+                {
+                    b.Property<Guid>("CustomerGroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("CustomerKind")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("CustomerGroupId", "CustomerId");
+
+                    b.HasIndex("CustomerKind", "CustomerId");
+
+                    b.ToTable("CustomerGroupMembers", "orders", t =>
+                        {
+                            t.HasCheckConstraint("CK_CustomerGroupMembers_Customer", "[CustomerKind] = 1");
+                        });
+                });
+
             modelBuilder.Entity("MiniErp.Domain.Orders.OrderFulfillment", b =>
                 {
                     b.Property<int>("Id")
@@ -806,9 +1439,44 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("BaseUnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("DocumentDiscount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("decimal(19,2)");
+
+                    b.Property<decimal?>("EnteredQuantity")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal?>("EnteredUnitPrice")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
                     b.Property<decimal>("FulfilledQuantity")
                         .HasPrecision(19, 4)
                         .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal?>("LineDiscount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("decimal(19,2)");
+
+                    b.Property<decimal?>("NetAmount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("decimal(19,2)");
+
+                    b.Property<string>("PriceListCode")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<Guid?>("PriceListId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PriceSource")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
 
                     b.Property<string>("ProductName")
                         .IsRequired()
@@ -816,6 +1484,10 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(160)");
 
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal?>("ReferencePrice")
                         .HasPrecision(19, 4)
                         .HasColumnType("decimal(19,4)");
 
@@ -827,11 +1499,22 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                         .HasPrecision(19, 4)
                         .HasColumnType("decimal(19,4)");
 
+                    b.Property<Guid?>("SelectedUnitId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Sku")
                         .IsRequired()
                         .HasMaxLength(32)
                         .IsUnicode(false)
                         .HasColumnType("varchar(32)");
+
+                    b.Property<decimal?>("UnitFactor")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<string>("UnitName")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
 
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(19, 4)
@@ -839,11 +1522,366 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
 
                     b.HasKey("OrderId", "ProductId");
 
+                    b.HasIndex("BaseUnitId");
+
+                    b.HasIndex("PriceListId");
+
                     b.HasIndex("ProductId");
+
+                    b.HasIndex("SelectedUnitId");
 
                     b.ToTable("OrderLines", "orders", t =>
                         {
                             t.HasCheckConstraint("CK_OrderLines_Amounts", "[Quantity] > 0 AND [UnitPrice] >= 0 AND [FulfilledQuantity] BETWEEN 0 AND [Quantity] AND [ReturnedQuantity] BETWEEN 0 AND [FulfilledQuantity] AND [ReservedQuantity] >= 0 AND [ReservedQuantity] <= [Quantity] - [FulfilledQuantity]");
+
+                            t.HasCheckConstraint("CK_OrderLines_Pricing", "([NetAmount] IS NULL AND [LineDiscount] IS NULL AND [DocumentDiscount] IS NULL AND [UnitFactor] IS NULL) OR ([NetAmount] IS NOT NULL AND [NetAmount]>=0 AND [LineDiscount] IS NOT NULL AND [LineDiscount]>=0 AND [DocumentDiscount] IS NOT NULL AND [DocumentDiscount]>=0 AND [UnitFactor] IS NOT NULL AND [UnitFactor]>0)");
+
+                            t.HasCheckConstraint("CK_OrderLines_Units", "([EnteredQuantity] IS NULL AND [EnteredUnitPrice] IS NULL) OR ([SelectedUnitId] IS NOT NULL AND [BaseUnitId] IS NOT NULL AND [UnitFactor]>0 AND [EnteredQuantity]>0 AND [EnteredUnitPrice]>=0 AND [Quantity]=[EnteredQuantity]*[UnitFactor])");
+                        });
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Orders.PriceList", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<string>("CreatePayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CustomerGroupId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("CustomerKind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ValidUntil")
+                        .HasColumnType("date");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("CustomerGroupId");
+
+                    b.HasIndex("CustomerKind", "CustomerId");
+
+                    b.ToTable("PriceLists", "orders", t =>
+                        {
+                            t.HasCheckConstraint("CK_PriceLists_Code", "[Code] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^A-Z0-9._-]%' AND LEN([Code]) BETWEEN 2 AND 32 AND DATALENGTH([Code]) = LEN([Code])");
+
+                            t.HasCheckConstraint("CK_PriceLists_Dates", "[ValidUntil] IS NULL OR [ValidUntil] >= [ValidFrom]");
+
+                            t.HasCheckConstraint("CK_PriceLists_Priority", "[Priority] BETWEEN 0 AND 1000");
+
+                            t.HasCheckConstraint("CK_PriceLists_Target", "[CustomerKind] = 1 AND ([CustomerId] IS NULL OR [CustomerGroupId] IS NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Orders.PriceTier", b =>
+                {
+                    b.Property<Guid>("PriceListId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("MinimumQuantity")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal>("UnitFactor")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)")
+                        .HasDefaultValue(1m);
+
+                    b.Property<byte>("UnitKind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.HasKey("PriceListId", "ProductId", "UnitId", "MinimumQuantity");
+
+                    b.HasIndex("UnitKind", "UnitId");
+
+                    b.HasIndex("ProductId", "UnitId", "MinimumQuantity");
+
+                    b.ToTable("PriceTiers", "orders", t =>
+                        {
+                            t.HasCheckConstraint("CK_PriceTiers_Values", "[UnitKind] = 2 AND [MinimumQuantity] > 0 AND [MinimumQuantity] <= 999999999999 AND [UnitPrice] BETWEEN 0 AND 999999999999");
+                        });
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Orders.Quotation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CommercialTerms")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("CreatePayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("DeliveryAddress")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("decimal(19,2)");
+
+                    b.Property<decimal>("DiscountPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("DocumentDiscount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("decimal(19,2)");
+
+                    b.Property<decimal>("GrossAmount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("decimal(19,2)");
+
+                    b.Property<DateOnly>("IssueDate")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("LineDiscount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("decimal(19,2)");
+
+                    b.Property<Guid>("MakerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("NetAmount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("decimal(19,2)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("PaymentTermsDays")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ResponsibleName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("ResponsibleUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly>("ValidUntil")
+                        .HasColumnType("date");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("WarehouseKind")
+                        .HasColumnType("tinyint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("ResponsibleUserId");
+
+                    b.HasIndex("CustomerId", "Id");
+
+                    b.HasIndex("WarehouseKind", "WarehouseId");
+
+                    b.ToTable("Quotations", "orders", t =>
+                        {
+                            t.HasCheckConstraint("CK_Quotations_Money", "[GrossAmount]>=0 AND [LineDiscount]>=0 AND [DocumentDiscount]>=0 AND [NetAmount]=[GrossAmount]-[LineDiscount]-[DocumentDiscount] AND [NetAmount]>=0 AND [DiscountPercent] BETWEEN 0 AND 100 AND [DiscountAmount]>=0");
+
+                            t.HasCheckConstraint("CK_Quotations_State", "[Status] BETWEEN 1 AND 10 AND [WarehouseKind]=3");
+
+                            t.HasCheckConstraint("CK_Quotations_Terms", "[ValidUntil]>=[IssueDate] AND [PaymentTermsDays] BETWEEN 0 AND 365");
+                        });
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Orders.QuotationLine", b =>
+                {
+                    b.Property<int>("QuotationId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("BaseUnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("decimal(19,2)");
+
+                    b.Property<decimal>("DiscountPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal>("DocumentDiscount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("decimal(19,2)");
+
+                    b.Property<decimal?>("EnteredQuantity")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal?>("EnteredUnitPrice")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal>("GrossAmount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("decimal(19,2)");
+
+                    b.Property<decimal>("LineDiscount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("decimal(19,2)");
+
+                    b.Property<decimal>("NetAmount")
+                        .HasPrecision(19, 2)
+                        .HasColumnType("decimal(19,2)");
+
+                    b.Property<string>("PriceListCode")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<Guid?>("PriceListId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PriceSource")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<decimal>("ReferencePrice")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<decimal>("UnitFactor")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("UnitKind")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("UnitName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("decimal(19,4)");
+
+                    b.HasKey("QuotationId", "ProductId");
+
+                    b.HasIndex("BaseUnitId");
+
+                    b.HasIndex("PriceListId");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("UnitKind", "UnitId");
+
+                    b.ToTable("QuotationLines", "orders", t =>
+                        {
+                            t.HasCheckConstraint("CK_QuotationLines_Money", "[Quantity]>0 AND [UnitPrice]>=0 AND [ReferencePrice]>=0 AND [UnitFactor]>0 AND [GrossAmount]>=0 AND [LineDiscount]>=0 AND [DocumentDiscount]>=0 AND [NetAmount]=[GrossAmount]-[LineDiscount]-[DocumentDiscount] AND [NetAmount]>=0 AND [DiscountPercent] BETWEEN 0 AND 100 AND [DiscountAmount]>=0 AND [UnitKind]=2");
+
+                            t.HasCheckConstraint("CK_QuotationLines_Units", "([EnteredQuantity] IS NULL AND [EnteredUnitPrice] IS NULL) OR ([BaseUnitId] IS NOT NULL AND [EnteredQuantity]>0 AND [EnteredUnitPrice]>=0 AND [Quantity]=[EnteredQuantity]*[UnitFactor])");
                         });
                 });
 
@@ -863,6 +1901,10 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("DeliveryAddress")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
                     b.Property<DateOnly?>("ExpectedDate")
                         .HasColumnType("date");
 
@@ -876,8 +1918,14 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("PartnerId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("PaymentTermsDays")
+                        .HasColumnType("int");
+
                     b.Property<Guid>("RequestId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("SourceQuotationId")
+                        .HasColumnType("int");
 
                     b.Property<byte>("Status")
                         .HasColumnType("tinyint");
@@ -904,12 +1952,18 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                     b.HasIndex("RequestId")
                         .IsUnique();
 
+                    b.HasIndex("SourceQuotationId")
+                        .IsUnique()
+                        .HasFilter("[SourceQuotationId] IS NOT NULL");
+
                     b.HasIndex("WarehouseKind", "WarehouseId");
 
                     b.HasIndex("Kind", "PartnerId", "Id");
 
                     b.ToTable("Orders", "orders", t =>
                         {
+                            t.HasCheckConstraint("CK_Orders_Quotation", "([SourceQuotationId] IS NULL OR [Kind]=2) AND ([PaymentTermsDays] IS NULL OR [PaymentTermsDays] BETWEEN 0 AND 365)");
+
                             t.HasCheckConstraint("CK_Orders_State", "[Kind] IN (1,2) AND [Status] BETWEEN 1 AND 8 AND [WarehouseKind] = 3");
                         });
                 });
@@ -1050,10 +2104,14 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(70)");
 
                     b.Property<string>("After")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
+                        .HasMaxLength(16000)
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Before")
+                        .HasMaxLength(16000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ChangedFields")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
@@ -1079,6 +2137,10 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                     b.Property<string>("Reason")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("RequestId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
 
                     b.Property<string>("Result")
                         .IsRequired()
@@ -1152,6 +2214,26 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("MiniErp.Domain.Assistant.AssistantConversation", b =>
+                {
+                    b.HasOne("MiniErp.Infrastructure.Auth.ErpUser", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Assistant.AssistantTurn", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Assistant.AssistantConversation", "Conversation")
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Conversation");
+                });
+
             modelBuilder.Entity("MiniErp.Domain.Catalog.Product", b =>
                 {
                     b.HasOne("MiniErp.Domain.Catalog.CatalogLookup", "Category")
@@ -1171,6 +2253,45 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                     b.Navigation("Category");
 
                     b.Navigation("Unit");
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Catalog.ProductBarcode", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Catalog.CatalogLookup", null)
+                        .WithMany()
+                        .HasForeignKey("UnitKind", "BaseUnitId")
+                        .HasPrincipalKey("Kind", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Catalog.CatalogLookup", null)
+                        .WithMany()
+                        .HasForeignKey("UnitKind", "UnitId")
+                        .HasPrincipalKey("Kind", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Catalog.ProductUnit", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Catalog.CatalogLookup", null)
+                        .WithMany()
+                        .HasForeignKey("UnitKind", "UnitId")
+                        .HasPrincipalKey("Kind", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("MiniErp.Domain.Finance.FinanceInvoice", b =>
@@ -1234,6 +2355,116 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("MiniErp.Domain.Inventory.InventoryLot", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Inventory.LotTracking", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Inventory.InventoryPolicy", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Catalog.BusinessPartner", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierKind", "PreferredSupplierId")
+                        .HasPrincipalKey("Kind", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MiniErp.Domain.Catalog.CatalogLookup", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseKind", "WarehouseId")
+                        .HasPrincipalKey("Kind", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Inventory.LotBalance", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Inventory.InventoryLot", "Lot")
+                        .WithMany()
+                        .HasForeignKey("ProductId", "LotId")
+                        .HasPrincipalKey("ProductId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Inventory.StockBalance", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId", "ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Lot");
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Inventory.LotMovement", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Inventory.StockLine", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId", "ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Inventory.LotBalance", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId", "ProductId", "LotId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Inventory.LotTracking", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Inventory.PlanningBatchItem", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Inventory.PlanningBatchOrder", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Catalog.BusinessPartner", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierKind", "SupplierId")
+                        .HasPrincipalKey("Kind", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Inventory.InventoryPolicy", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId", "ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Inventory.PlanningBatchOrder", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Orders.TradeOrder", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Inventory.PlanningBatch", null)
+                        .WithMany()
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MiniErp.Domain.Inventory.StockBalance", b =>
                 {
                     b.HasOne("MiniErp.Domain.Catalog.Product", null)
@@ -1277,6 +2508,11 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("MiniErp.Domain.Inventory.StockLine", b =>
                 {
+                    b.HasOne("MiniErp.Domain.Catalog.CatalogLookup", null)
+                        .WithMany()
+                        .HasForeignKey("BaseUnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MiniErp.Domain.Inventory.StockDocument", null)
                         .WithMany("Lines")
                         .HasForeignKey("DocumentId")
@@ -1286,6 +2522,20 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                     b.HasOne("MiniErp.Domain.Catalog.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Catalog.CatalogLookup", null)
+                        .WithMany()
+                        .HasForeignKey("UnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Inventory.StockLotAllocation", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Inventory.StockLine", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId", "ProductId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -1314,6 +2564,31 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                     b.Navigation("Document");
                 });
 
+            modelBuilder.Entity("MiniErp.Domain.Orders.CustomerGroup", b =>
+                {
+                    b.HasOne("MiniErp.Infrastructure.Auth.ErpUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Orders.CustomerGroupMember", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Orders.CustomerGroup", null)
+                        .WithMany("Members")
+                        .HasForeignKey("CustomerGroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Catalog.BusinessPartner", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerKind", "CustomerId")
+                        .HasPrincipalKey("Kind", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MiniErp.Domain.Orders.OrderFulfillment", b =>
                 {
                     b.HasOne("MiniErp.Domain.Orders.TradeOrder", null)
@@ -1336,15 +2611,126 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("MiniErp.Domain.Orders.OrderLine", b =>
                 {
+                    b.HasOne("MiniErp.Domain.Catalog.CatalogLookup", null)
+                        .WithMany()
+                        .HasForeignKey("BaseUnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MiniErp.Domain.Orders.TradeOrder", null)
                         .WithMany("Lines")
                         .HasForeignKey("OrderId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("MiniErp.Domain.Orders.PriceList", null)
+                        .WithMany()
+                        .HasForeignKey("PriceListId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MiniErp.Domain.Catalog.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Catalog.CatalogLookup", null)
+                        .WithMany()
+                        .HasForeignKey("SelectedUnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Orders.PriceList", b =>
+                {
+                    b.HasOne("MiniErp.Infrastructure.Auth.ErpUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Orders.CustomerGroup", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerGroupId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MiniErp.Domain.Catalog.BusinessPartner", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerKind", "CustomerId")
+                        .HasPrincipalKey("Kind", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Orders.PriceTier", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Orders.PriceList", null)
+                        .WithMany("Rows")
+                        .HasForeignKey("PriceListId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Catalog.CatalogLookup", null)
+                        .WithMany()
+                        .HasForeignKey("UnitKind", "UnitId")
+                        .HasPrincipalKey("Kind", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Orders.Quotation", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Catalog.BusinessPartner", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Infrastructure.Auth.ErpUser", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsibleUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Catalog.CatalogLookup", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseKind", "WarehouseId")
+                        .HasPrincipalKey("Kind", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Orders.QuotationLine", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Catalog.CatalogLookup", null)
+                        .WithMany()
+                        .HasForeignKey("BaseUnitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MiniErp.Domain.Orders.PriceList", null)
+                        .WithMany()
+                        .HasForeignKey("PriceListId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MiniErp.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Orders.Quotation", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("QuotationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Catalog.CatalogLookup", null)
+                        .WithMany()
+                        .HasForeignKey("UnitKind", "UnitId")
+                        .HasPrincipalKey("Kind", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -1356,6 +2742,11 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                         .HasForeignKey("PartnerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Orders.Quotation", null)
+                        .WithMany()
+                        .HasForeignKey("SourceQuotationId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MiniErp.Domain.Catalog.CatalogLookup", "Warehouse")
                         .WithMany()
@@ -1391,6 +2782,21 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("MiniErp.Domain.Inventory.StockDocument", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Orders.CustomerGroup", b =>
+                {
+                    b.Navigation("Members");
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Orders.PriceList", b =>
+                {
+                    b.Navigation("Rows");
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Orders.Quotation", b =>
                 {
                     b.Navigation("Lines");
                 });

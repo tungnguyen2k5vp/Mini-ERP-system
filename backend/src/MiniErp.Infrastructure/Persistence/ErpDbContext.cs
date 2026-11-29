@@ -28,6 +28,7 @@ public sealed class ErpDbContext(DbContextOptions<ErpDbContext> options)
     public DbSet<TradeOrder> Orders => Set<TradeOrder>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
     public DbSet<OrderFulfillment> OrderFulfillments => Set<OrderFulfillment>();
+    public DbSet<Quotation> Quotations => Set<Quotation>();
 
     public Task<DocumentEvent[]> DocumentHistoryAsync(string entity, int id, CancellationToken ct)
     {
@@ -47,6 +48,13 @@ public sealed class ErpDbContext(DbContextOptions<ErpDbContext> options)
         CatalogModel.Configure(model);
         InventoryModel.Configure(model);
         OrderModel.Configure(model);
+        QuotationModel.Configure(model);
+        PricingModel.Configure(model);
+        ProductUnitModel.Configure(model);
+        PlanningModel.Configure(model);
+        LotModel.Configure(model);
+        BarcodeModel.Configure(model);
+        MiniErp.Infrastructure.Assistant.AssistantModel.Configure(model);
         FinanceModel.Configure(model);
         model.Entity<ErpUser>(user =>
         {
@@ -78,8 +86,10 @@ public sealed class ErpDbContext(DbContextOptions<ErpDbContext> options)
             audit.Property(x => x.EntityId).HasMaxLength(128);
             audit.Property(x => x.CorrelationId).HasMaxLength(128).IsRequired();
             audit.Property(x => x.Result).HasMaxLength(20).IsRequired();
-            audit.Property(x => x.Before).HasMaxLength(1000);
-            audit.Property(x => x.After).HasMaxLength(1000);
+            audit.Property(x => x.Before).HasMaxLength(16000);
+            audit.Property(x => x.After).HasMaxLength(16000);
+            audit.Property(x => x.ChangedFields).HasMaxLength(1000);
+            audit.Property(x => x.RequestId).HasMaxLength(128);
             audit.Property(x => x.Reason).HasMaxLength(300);
             audit.Property(x => x.InputVersion).HasMaxLength(12).IsUnicode(false);
             audit.HasIndex(x => new { x.Entity, x.EntityId, x.Id });

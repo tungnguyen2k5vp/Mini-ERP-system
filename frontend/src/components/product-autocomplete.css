@@ -1,0 +1,9 @@
+.product-lookup { position: relative; min-width: 0; }
+.product-lookup-popup { position: absolute; inset-inline: 0; top: calc(100% + 5px); z-index: 30; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .4rem; }
+.product-lookup [role="listbox"] { max-height: 18rem; overflow-y: auto; overscroll-behavior: contain; }
+.product-lookup [role="option"] { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .25rem .65rem; padding: .65rem; min-height: 44px; cursor: pointer; border-radius: 5px; overflow-wrap: anywhere; }
+.product-lookup [role="option"] small { grid-column: 2; color: var(--muted); }
+.product-lookup [role="option"][aria-selected="true"] { background: var(--canvas); outline: 1px solid var(--focus); outline-offset: -1px; }
+.product-lookup-status { color: var(--muted); font-size: .86rem; padding: .65rem; }
+.product-lookup-pages { display: flex; justify-content: space-between; border-top: 1px solid var(--line); }
+@media (max-width: 600px) { .product-lookup input { font-size: 16px; } }

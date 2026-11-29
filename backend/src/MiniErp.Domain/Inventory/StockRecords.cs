@@ -144,6 +144,12 @@ public sealed class StockLine
     public string ProductName { get; init; } = "";
     public decimal Quantity { get; init; }
     public decimal? UnitCost { get; init; }
+    public Guid? UnitId { get; init; }
+    public Guid? BaseUnitId { get; init; }
+    public string? UnitName { get; init; }
+    public decimal? UnitFactor { get; init; }
+    public decimal? EnteredQuantity { get; init; }
+    public decimal? EnteredUnitCost { get; init; }
     public decimal? PostedSalesCost { get; private set; }
     public byte[]? CountVersion { get; init; }
 

@@ -30,11 +30,15 @@ internal sealed class FinancialFields(IIdentityService identity) : IEndpointFilt
         {
             ProductResponse p => p with { PurchasePrice = catalog ? p.PurchasePrice : null },
             Page<ProductResponse> p => p with { Items = p.Items.Select(x => (ProductResponse)Project(x)).ToArray() },
+            Page<ProductChoice> p => p with { Items = p.Items.Select(x => x with
+            {
+                PurchasePrice = (context.HttpContext.Request.Path.StartsWithSegments("/api/v1/orders") ? purchase : catalog) ? x.PurchasePrice : null
+            }).ToArray() },
             StockBalanceRow b => b with { AverageCost = sensitive ? b.AverageCost : null },
             Page<StockBalanceRow> p => p with { Items = p.Items.Select(x => (StockBalanceRow)Project(x)).ToArray() },
             StockMovementRow m => m with { UnitCost = sensitive ? m.UnitCost : null },
             Page<StockMovementRow> p => p with { Items = p.Items.Select(x => (StockMovementRow)Project(x)).ToArray() },
-            StockDocumentResponse d => d with { Lines = d.Lines.Select(x => x with { UnitCost = sensitive ? x.UnitCost : null }).ToArray() },
+            StockDocumentResponse d => d with { Lines = d.Lines.Select(x => x with { UnitCost = sensitive ? x.UnitCost : null, EnteredUnitCost = sensitive ? x.EnteredUnitCost : null }).ToArray() },
             StockProductOption[] p => p.Select(x => x with { PurchasePrice = catalog ? x.PurchasePrice : null }).ToArray(),
             OrderOptions o => o with { Products = o.Products.Select(x => x with { PurchasePrice = purchase ? x.PurchasePrice : null }).ToArray() },
             OrderRow o => o with { Total = o.Kind == OrderKind.Sales || purchase ? o.Total : null },
@@ -42,7 +46,8 @@ internal sealed class FinancialFields(IIdentityService identity) : IEndpointFilt
             OrderDetail d => d.Order.Kind == OrderKind.Sales || purchase ? d : d with
             {
                 Order = (OrderRow)Project(d.Order),
-                Lines = d.Lines.Select(x => x with { UnitPrice = null }).ToArray(),
+                Lines = d.Lines.Select(x => x with { UnitPrice = null, NetAmount = null, LineDiscount = null, DocumentDiscount = null,
+                    ReferencePrice = null, PriceListId = null, PriceListCode = null, PriceSource = null, EnteredUnitPrice = null }).ToArray(),
                 Fulfillments = d.Fulfillments.Select(x => x with { Amount = null }).ToArray()
             },
             Page<InvoiceRow> p => p with { Items = p.Items.Select(x => x with { CostAmount = sensitive ? x.CostAmount : null }).ToArray() },

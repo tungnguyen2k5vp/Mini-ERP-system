@@ -8,7 +8,7 @@ export type Profile = {
   permissions: string[]
 }
 
-type Session = { accessToken: string; expiresAt: string; user: Profile }
+type Session = { accessToken: string; expiresAt: string; user: Profile; reauthenticate?: boolean }
 
 type Problem = {
   title?: string
@@ -65,7 +65,11 @@ async function send(path: string, options: RequestInit = {}, accessToken?: strin
   if (accessToken) headers.set('Authorization', 'Bearer ' + accessToken)
   if (options.body && typeof options.body === 'string') headers.set('Content-Type', 'application/json')
   try {
-    return await fetch('/api/v1' + path, { ...options, headers, credentials: 'same-origin' })
+    const request = () => fetch('/api/v1' + path, { ...options, headers, credentials: 'same-origin' })
+    // Cookie rotation must complete before another tab sends its cookie request.
+    return await (path.startsWith('/auth/') && options.method === 'POST' && navigator.locks
+      ? navigator.locks.request('mini-erp-session-cookie', request)
+      : request())
   } catch (error) {
     if (options.signal?.aborted) throw error
     throw new ApiError(0, { title: 'Mất kết nối với máy chủ. Hãy thử lại.' })
@@ -80,7 +84,7 @@ export function refreshSession() {
     const response = await send('/auth/refresh', cookieRequest)
     const next = response.status === 401 ? null : await parse<Session>(response)
     if (version !== sessionVersion) return null
-    publish(next)
+    publish(next ?? (session ? { ...session, accessToken: '', reauthenticate: true } : null))
     return next
   })().finally(() => { pendingRefresh = undefined })
 }
@@ -88,7 +92,9 @@ export function refreshSession() {
 export async function login(email: string, password: string) {
   if (pendingRefresh) await pendingRefresh.catch(() => null)
   const response = await send('/auth/login', { ...cookieRequest, body: JSON.stringify({ email, password }) })
+  const resuming = session?.reauthenticate
   publish(await parse<Session>(response))
+  if (resuming) void queryClient.invalidateQueries()
 }
 
 export async function logout() {
@@ -109,6 +115,7 @@ export async function changePassword(input: { currentPassword: string; newPasswo
 
 async function authorized(path: string, options?: RequestInit) {
   const original = session
+  if (original?.reauthenticate) throw new ApiError(401, { title: 'Phiên đã kết thúc. Đăng nhập lại để tiếp tục bản nháp.' })
   let response = await send(path, options, original?.accessToken)
   if (response.status === 401 && original && !closingSession && !options?.signal?.aborted) {
     const refreshed = original !== session ? session : await refreshSession()

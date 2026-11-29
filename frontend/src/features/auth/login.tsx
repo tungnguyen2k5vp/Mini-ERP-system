@@ -6,13 +6,14 @@ import type { z } from 'zod'
 import { Brand } from '../../components/brand'
 import { ErrorNotice } from '../../components/feedback'
 import { Button } from '../../components/ui/button'
-import { login } from '../../lib/api'
+import { currentSession, login, logout } from '../../lib/api'
 import { loginSchema } from './schemas'
 
-export function Login() {
+export function Login({ reauthentication = false }: { reauthentication?: boolean }) {
   const [error, setError] = useState<unknown>(null)
   const [showPassword, setShowPassword] = useState(false)
-  const form = useForm<z.infer<typeof loginSchema>>({ resolver: zodResolver(loginSchema) })
+  const form = useForm<z.infer<typeof loginSchema>>({ resolver: zodResolver(loginSchema),
+    defaultValues: { email: reauthentication ? currentSession()?.user.email ?? '' : '', password: '' } })
   const { errors, isSubmitting } = form.formState
 
   return <div className="login-layout">
@@ -27,8 +28,10 @@ export function Login() {
     <main className="login-main">
       <div className="login-content">
         <div className="login-mobile-brand"><Brand /></div>
-        <h1>Đăng nhập</h1>
-        <p className="page-description">Dùng email công việc để vào MiniErp.</p>
+        <h1>{reauthentication ? 'Đăng nhập lại' : 'Đăng nhập'}</h1>
+        <p className="page-description">{reauthentication
+          ? 'Phiên đã kết thúc. Nội dung đang nhập được giữ trong thẻ này. Đăng nhập cùng tài khoản để tiếp tục; đổi tài khoản sẽ bỏ bản nháp.'
+          : 'Dùng email công việc để vào MiniErp.'}</p>
         <form noValidate className="form-stack" onSubmit={form.handleSubmit(async values => {
           setError(null)
           try { await login(values.email, values.password) } catch (failure) { setError(failure) }
@@ -58,6 +61,7 @@ export function Login() {
             {isSubmitting ? 'Đang đăng nhập…' : 'Đăng nhập'}<ArrowRight size={17} aria-hidden />
           </Button>
         </form>
+        {reauthentication && <Button type="button" variant="ghost" onClick={() => void logout().catch(setError)}>Bỏ nội dung và về đăng nhập</Button>}
         <p className="login-help">Cần đặt lại mật khẩu? Liên hệ quản trị viên.</p>
       </div>
     </main>

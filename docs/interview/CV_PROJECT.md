@@ -1,14 +1,21 @@
-# MiniErp · checkpoint CV description
+# MiniErp · CV project description
 
 ## Tiếng Việt
 
-Hệ thống Mini ERP cho doanh nghiệp phân phối. Đơn mua và đơn bán liên kết với tồn kho nhiều địa điểm, hóa đơn nội bộ, công nợ và thanh toán. Có kiểm thử đồng thời và truy vết từ giao dịch đến chứng từ nguồn.
+Hệ thống Mini ERP cho doanh nghiệp phân phối, dùng ASP.NET Core, SQL Server và React. Hỗ trợ báo giá, mua bán, hoạch định tồn kho nhiều địa điểm, truy xuất lô, công nợ và báo cáo có liên kết đến chứng từ nguồn.
 
 ## English
 
-Mini ERP for purchasing, sales, multi-warehouse inventory and operational finance. An ASP.NET Core modular monolith, SQL Server and React track each shipment or receipt through settlement.
+Mini ERP for distribution, built with ASP.NET Core, SQL Server and React. It covers quotation pricing, purchasing, sales, multi-warehouse inventory, operational finance and source-linked analytics.
 
-## CV bullet points
+## V3 CV bullet points
+
+- Built versioned quotations and tiered customer pricing with frozen discount and unit snapshots. Tested once-only sales order conversion under concurrent requests and exact cent allocation through partial deliveries and returns. [Quotation and pricing evidence](../V3_MILESTONE_B.md)
+- Implemented SKU and warehouse planning with source-linked purchase draft suggestions, frozen pack conversions, barcode lookup and physical FEFO picking with moving-average valuation. [Planning and units](../V3_MILESTONE_C.md) · [Lots and barcodes](../V3_MILESTONE_D.md)
+- Developed sales, purchasing and warehouse BI with source drill-down and permission-aware XLSX exports. Tested exact invoice totals and incomplete attribution for historical costs. [BI evidence](../V3_MILESTONE_E.md)
+- Built a read-only ERP assistant over typed reports and permission-checked guidance. Verified citation validation, quota concurrency, replay and revoked access with simulated provider responses. [Assistant evidence](../V3_MILESTONE_F.md)
+
+## Core ERP CV bullet points
 
 - Built source-level stock and finance reconciliation in SQL Server, including independent per-line reservation checks, cash-backed refund diagnostics and permissioned cost exceptions.
 - Preserved historical ERP records while introducing per-SKU COGS snapshots. Rehearsed the migration on populated V1 data and verified ten business tables by SHA-256.

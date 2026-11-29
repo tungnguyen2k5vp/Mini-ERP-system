@@ -1,5 +1,20 @@
 # Demo guide
 
+## V3 · Demo trong 14 phút
+
+Dùng cơ sở dữ liệu thử đã áp dụng migration 13. Chuẩn bị sẵn một SKU bán theo thùng, hai lô có hạn khác nhau tại cùng kho, một vị trí có đề xuất nhập, và một báo giá nháp còn hiệu lực. Dữ liệu seed sáu tháng phục vụ phần đơn hàng và tài chính. Tạo các mẫu V3 theo [quy trình](BUSINESS_WORKFLOWS.md) trước khi bấm giờ. Khi trình bày luồng có ghi sổ, dùng SKU và kho thử riêng.
+
+| Phút | Thao tác | Kết quả cần chỉ ra |
+| --- | --- | --- |
+| 0–2 | Vào **Bảng giá**, mở mức theo nhóm hoặc khách hàng. Trong **Báo giá**, đổi số lượng qua ngưỡng và xem nguồn giá tự động, đơn vị, chiết khấu và tổng. | Giá theo phạm vi, thời gian và bậc số lượng. Bản in giữ nội dung đã chốt. [Bản PDF](screenshots/v3-b-quotation.pdf) |
+| 2–5 | Gửi duyệt, duyệt, ghi nhận đã gửi và khách chấp nhận. Tạo đơn bán nháp, mở liên kết báo giá nguồn. Duyệt đơn và giao một phần từ hàng đã chuẩn bị. | Một báo giá liên kết một đơn. Duyệt đơn kiểm tra tín dụng và giữ hàng. Giao một phần chỉ ghi doanh thu và giá vốn phần giao. [Luồng](diagrams/SEQUENCE_DIAGRAMS.md) |
+| 5–8 | Mở **Lô hàng** và phiếu xuất của đơn. So hai hạn dùng và lần xuất. Trong **Sản phẩm**, mở nhãn Code 128. Nhập mã trên phiếu nháp, nhấn Enter hai lần và quan sát số lượng. | FEFO dùng lô còn hạn hết sớm. Mã quét đi cùng quy cách đã chốt. Dừng ở phiếu nháp khi chỉ minh họa quét. [Truy vết lô](screenshots/v3-d-lot-trace-390.png) |
+| 8–10 | Mở **Hoạch định tồn kho** theo kho/SKU. Kiểm tra tồn khả dụng, đơn mua về, nhu cầu chưa giữ, chính sách và nguồn. Chọn đề xuất phù hợp để lập PO nháp. | Giá trị dự kiến giải thích được. Đề xuất kiểm tra lại chính sách và dữ liệu. PO mới vẫn phải theo luồng duyệt. [Màn hình hoạch định](screenshots/v3-c-planning-1280.png) |
+| 10–12 | Vào **Phân tích quản trị**, chọn cùng kho, khách hàng và kỳ có lần giao. Bấm **Áp dụng lọc**, mở nguồn rồi xuất Excel. | Phân biệt giá trị đơn, doanh thu ghi nhận và thực thu. Tệp dùng đúng bộ lọc đã áp dụng. [Nguồn BI](screenshots/v3-e-bi-drill-1280.png) |
+| 12–14 | Mở **Trợ lý ERP → Tài liệu hướng dẫn**, chọn mục về lô và FEFO. Nếu tài khoản có lượt hỏi đã lưu, mở lịch sử và theo liên kết nguồn còn quyền truy cập. | Thư viện và lịch sử theo quyền. Bản xem trước báo chưa cấu hình hoặc đang tắt dịch vụ AI. [Thư viện](screenshots/v3-f-assistant-knowledge-1280.png) · [Lịch sử thử nghiệm](screenshots/v3-f-assistant-history-1280.png) · [Trạng thái dịch vụ](screenshots/v3-f-assistant-disabled-1280.png) |
+
+Nếu chỉ có dữ liệu seed V1/V2, dùng các ảnh và PDF đã liên kết để đi qua màn hình V3 trong khi giải thích bước chuẩn bị dữ liệu. Kiểm thử thiết bị quét, camera và máy in vật lý chưa được thực hiện. Trợ lý trong video hoặc buổi demo dùng trạng thái mặc định tắt trình cung cấp.
+
 ## Milestone 3 · Ví dụ tín dụng và sửa thu chi
 
 Mở **Công nợ & thanh toán → Lịch sử đối tác**, chọn **Công ty Phân phối Minh An**. Đơn bán 600.000 đồng đã được duyệt vượt hạn mức 500.000 đồng với lý do lưu trên đơn. **Kho mô phỏng tín dụng** (`DEMO-TD`) giao 8 trong 10 sản phẩm. Sao kê ghi hóa đơn 480.000 đồng, phiếu thu nhầm 180.000 đồng, lần đảo và khoản thu đúng 120.000 đồng. Dư hóa đơn là 360.000 đồng, cam kết chưa giao là 120.000 đồng, còn 20.000 đồng hạn mức. Mở liên kết đơn nguồn để đối chiếu lịch sử duyệt và giao hàng. [Mở sao kê trên bản thử](http://localhost:5186/tai-chinh?tab=statement&direction=1&partnerId=fb883000-a43b-4b17-9dfa-000000000001)

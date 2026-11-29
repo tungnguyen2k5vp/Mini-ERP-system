@@ -21,7 +21,7 @@ test('warehouse sees logistics with redacted purchase prices on screen and print
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Mật khẩu', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Tài khoản của tôi' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tổng quan hoạt động', exact: true })).toBeVisible()
   const listing = page.waitForResponse(r => r.url().includes('/api/v1/orders?') && r.request().method() === 'GET')
   await page.goto('/mua-hang')
   const rows = (await (await listing).json()).items

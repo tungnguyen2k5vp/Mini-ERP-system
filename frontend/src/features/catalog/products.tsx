@@ -13,6 +13,9 @@ import { formatMoney, formatQuantity } from '../../lib/labels'
 import { queryClient } from '../../lib/query'
 import { ActiveBadge, Listing, useLookupOptions, type CatalogRecord } from './listing'
 import { ProductWorkbook } from './workbook'
+import { ProductUnits } from './product-units'
+import { ProductBarcodes } from './product-barcodes'
+import { LotTrackingPanel } from '../lots/lots'
 
 const path = '/san-pham'
 const prices = [
@@ -96,6 +99,9 @@ export function ProductDetail({ profile }: { profile: Profile }) {
       {product.imageUrl && <a className="record-link mt-4 inline-block" href={product.imageUrl}
         target="_blank" rel="noreferrer">Mở ảnh sản phẩm</a>}
     </section>
+    <ProductUnits productId={product.id} canEdit={profile.permissions.includes('Catalog.Update')} />
+    <ProductBarcodes productId={product.id} canEdit={profile.permissions.includes('Catalog.Update')} />
+    <LotTrackingPanel productId={product.id} profile={profile} />
   </>
 }
 
@@ -130,6 +136,7 @@ function ProductEditor({ product }: { product?: Product }) {
     onSuccess: result => {
       form.reset()
       void queryClient.invalidateQueries({ queryKey: ['catalog', 'products'] })
+      void queryClient.invalidateQueries({ queryKey: ['product-units', result.id] })
       queryClient.setQueryData(['catalog', 'products', result.id], result)
       void navigate(path + '/' + result.id, { replace: true })
     },

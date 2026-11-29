@@ -20,6 +20,7 @@ GRANT SELECT, INSERT, UPDATE ON SCHEMA::inventory TO minierp_app;
 GRANT SELECT, INSERT, UPDATE ON SCHEMA::orders TO minierp_app;
 GRANT SELECT, INSERT ON SCHEMA::finance TO minierp_app;
 GRANT SELECT, INSERT ON SCHEMA::audit TO minierp_app;
+GRANT SELECT, INSERT, UPDATE ON SCHEMA::assistant TO minierp_app;
 GRANT SELECT, EXECUTE ON SCHEMA::reporting TO minierp_app;
 GRANT SELECT ON dbo.__EFMigrationsHistory TO minierp_app;
 GO

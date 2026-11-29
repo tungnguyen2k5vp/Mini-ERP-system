@@ -21,10 +21,11 @@ type StockException = {
   hasBalance: boolean
 }
 
-export function StockReconciliation({ warehouseId }: { warehouseId: string }) {
+export function StockReconciliation({ warehouseId, productId }: { warehouseId: string; productId?: string | null }) {
   const [page, setPage] = useState(1)
   const parameters = new URLSearchParams({ page: String(page), pageSize: '20' })
   if (warehouseId) parameters.set('warehouseId', warehouseId)
+  if (productId) parameters.set('productId', productId)
   const query = useQuery({
     queryKey: ['stock-reconciliation', parameters.toString()],
     queryFn: ({ signal }) =>

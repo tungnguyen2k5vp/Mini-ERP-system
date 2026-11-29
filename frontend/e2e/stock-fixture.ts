@@ -1,3 +1,4 @@
+import { selectProduct } from './product'
 import { expect, type Page } from '@playwright/test'
 
 // Replenish only this test's shortage through the same receipt workflow as warehouse staff.
@@ -20,11 +21,7 @@ export async function ensureAvailableStock(page: Page, sku: string, warehouse: s
   if (!missing) return
   await page.goto('/ton-kho/chung-tu/moi')
   await page.getByLabel('Kho', { exact: true }).selectOption({ label: warehouse })
-  const product = page.getByLabel('Sản phẩm 1', { exact: true })
-  const option = product.getByRole('option').filter({ hasText: sku + ' ·' })
-  const productId = await option.getAttribute('value')
-  expect(productId).toBeTruthy()
-  await product.selectOption(productId!)
+  await selectProduct(page, sku)
   await page.getByLabel('Số lượng', { exact: true }).fill(String(missing))
   await page.getByLabel('Giá vốn (VND)', { exact: true }).fill('30000')
   await page.getByLabel('Ghi chú', { exact: true }).fill('Bổ sung phần thiếu cho kiểm tra trình duyệt')

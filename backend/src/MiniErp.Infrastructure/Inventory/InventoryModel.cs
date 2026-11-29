@@ -51,15 +51,20 @@ internal static class InventoryModel
             {
                 t.HasCheckConstraint("CK_StockLines_Cost", "[UnitCost] IS NULL OR [UnitCost] >= 0");
                 t.HasCheckConstraint("CK_StockLines_PostedSalesCost", "[PostedSalesCost] IS NULL OR [PostedSalesCost] >= 0");
+                t.HasCheckConstraint("CK_StockLines_Units", "[UnitId] IS NULL OR ([UnitFactor]>0 AND [EnteredQuantity] IS NOT NULL AND [Quantity]=[EnteredQuantity]*[UnitFactor])");
             });
             line.HasKey(x => new { x.DocumentId, x.ProductId });
             line.Property(x => x.Sku).HasMaxLength(32).IsUnicode(false);
             line.Property(x => x.ProductName).HasMaxLength(160);
             line.Property(x => x.CountVersion).HasMaxLength(8);
+            line.Property(x => x.UnitName).HasMaxLength(160);
+            Precision(line, nameof(StockLine.UnitFactor), nameof(StockLine.EnteredQuantity), nameof(StockLine.EnteredUnitCost));
             Precision(line, nameof(StockLine.Quantity), nameof(StockLine.UnitCost));
             line.Property(x => x.PostedSalesCost).HasPrecision(19, 2);
             line.HasOne<StockDocument>().WithMany(x => x.Lines).HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Restrict);
             line.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Restrict);
+            line.HasOne<CatalogLookup>().WithMany().HasForeignKey(x => x.UnitId).OnDelete(DeleteBehavior.Restrict);
+            line.HasOne<CatalogLookup>().WithMany().HasForeignKey(x => x.BaseUnitId).OnDelete(DeleteBehavior.Restrict);
         });
         model.Entity<StockMovement>(movement =>
         {

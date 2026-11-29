@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MiniErp.Application;
+using MiniErp.Application.Inventory;
 using MiniErp.Application.Finance;
 using MiniErp.Application.Orders;
 using MiniErp.Application.Reporting;
@@ -10,6 +11,7 @@ using MiniErp.Domain.Inventory;
 using MiniErp.Domain.Orders;
 using MiniErp.Infrastructure.Inventory;
 using MiniErp.Infrastructure.Persistence;
+using MiniErp.Infrastructure.Catalog;
 namespace MiniErp.Infrastructure.Orders;
 
 public sealed class OrderService(ErpDbContext db, StockService stock, IFinancePosting finance, TimeProvider clock, OrderApprovalPolicy? approvalPolicy = null)
@@ -17,12 +19,12 @@ public sealed class OrderService(ErpDbContext db, StockService stock, IFinancePo
     public static string Number(OrderKind kind, int id) => $"{(kind == OrderKind.Purchase ? "PO" : "SO")}-{id:000000}";
     public async Task<OrderKind> KindAsync(int id, CancellationToken ct) => await db.Orders.Where(x => x.Id == id).Select(x => (OrderKind?)x.Kind)
         .SingleOrDefaultAsync(ct) ?? throw ErpException.Missing("order_missing", "Không tìm thấy đơn.");
-    public async Task<OrderOptions> OptionsAsync(OrderKind kind, CancellationToken ct)
+    public async Task<OrderOptions> OptionsAsync(OrderKind kind, CancellationToken ct, bool includeProducts = true)
     {
         var partnerKind = kind == OrderKind.Purchase ? PartnerKind.Supplier : PartnerKind.Customer;
         var partners = await db.Partners.Where(x => x.Kind == partnerKind).OrderBy(x => x.Name).ThenBy(x => x.Id).Select(x => new OrderOption(x.Id, x.Name, x.IsActive)).ToArrayAsync(ct);
         var warehouses = await db.Lookups.Where(x => x.Kind == LookupKind.Warehouse && x.IsActive).OrderBy(x => x.Name).ThenBy(x => x.Id).Select(x => new OrderOption(x.Id, x.Name, x.IsActive)).ToArrayAsync(ct);
-        var products = await db.Products.Where(x => x.IsActive).OrderBy(x => x.Sku).Select(x => new OrderProductOption(x.Id, x.Sku, x.Name, x.PurchasePrice, x.SalePrice)).ToArrayAsync(ct);
+        var products = includeProducts ? await db.Products.Where(x => x.IsActive).OrderBy(x => x.Sku).Select(x => new OrderProductOption(x.Id, x.Sku, x.Name, x.PurchasePrice, x.SalePrice)).ToArrayAsync(ct) : [];
         return new(partners, warehouses, products);
     }
     public async Task<Page<OrderRow>> ListAsync(OrderKind kind, Guid? partnerId, int page, int size, CancellationToken ct,
@@ -42,7 +44,7 @@ public sealed class OrderService(ErpDbContext db, StockService stock, IFinancePo
         IOrderedQueryable<TradeOrder> ordered = sort switch
         {
             "status" => descending ? query.OrderByDescending(x => x.Status) : query.OrderBy(x => x.Status),
-            "total" => descending ? query.OrderByDescending(x => x.Lines.Sum(l => Math.Round(l.Quantity * l.UnitPrice, 2))) : query.OrderBy(x => x.Lines.Sum(l => Math.Round(l.Quantity * l.UnitPrice, 2))),
+            "total" => descending ? query.OrderByDescending(x => x.Lines.Sum(l => l.NetAmount ?? Math.Round(l.Quantity * l.UnitPrice, 2))) : query.OrderBy(x => x.Lines.Sum(l => l.NetAmount ?? Math.Round(l.Quantity * l.UnitPrice, 2))),
             "createdAtUtc" => descending ? query.OrderByDescending(x => x.CreatedAtUtc) : query.OrderBy(x => x.CreatedAtUtc),
             _ => descending ? query.OrderByDescending(x => x.Id) : query.OrderBy(x => x.Id)
         };
@@ -60,15 +62,20 @@ public sealed class OrderService(ErpDbContext db, StockService stock, IFinancePo
         var fulfillments = await db.OrderFulfillments.Where(x => x.OrderId == id).OrderByDescending(x => x.Id)
             .Select(x => new FulfillmentResponse(x.Id, x.StockDocumentId, x.IsReturn, x.ReversesId, x.CreatedAtUtc, x.Amount)).ToArrayAsync(ct);
         var detail = new OrderDetail(Row(order), order.Note, order.Lines.Select(x => new OrderLineResponse(x.ProductId, x.Sku, x.ProductName,
-            x.Quantity, x.UnitPrice, x.FulfilledQuantity, x.ReturnedQuantity, x.ReservedQuantity)).ToArray(), fulfillments, await db.DocumentHistoryAsync("Order", id, ct));
+            x.Quantity, x.UnitPrice, x.FulfilledQuantity, x.ReturnedQuantity, x.ReservedQuantity, x.NetAmount, x.LineDiscount, x.DocumentDiscount, x.UnitName, x.UnitFactor,
+            x.ReferencePrice, x.PriceListId, x.PriceListCode, x.PriceSource, x.SelectedUnitId, x.BaseUnitId, x.EnteredQuantity, x.EnteredUnitPrice)).ToArray(), fulfillments, await db.DocumentHistoryAsync("Order", id, ct),
+            SourceQuotationId: order.SourceQuotationId, PaymentTermsDays: order.PaymentTermsDays, DeliveryAddress: order.DeliveryAddress);
         if (read is not null) await read.CommitAsync(ct);
         return detail;
     }
-    public async Task<OrderDetail> CreateAsync(OrderInput input, RequestActor actor, CancellationToken ct)
+    public async Task<OrderDetail> CreateAsync(OrderInput input, RequestActor actor, CancellationToken ct, bool linked = false, decimal? agreedAmount = null)
     {
-        Validate(input);
+        if (agreedAmount is not null && (!linked || db.Database.CurrentTransaction is null || agreedAmount < 0))
+            throw new InvalidOperationException("Agreed quote amounts require an ambient linked transaction.");
+        Validate(input, agreedAmount);
         var note = CatalogRules.OptionalText(input.Note);
-        await using var tx = await db.BeginDocumentWriteAsync(ct);
+        if (linked && db.Database.CurrentTransaction is null) throw new InvalidOperationException("Linked order creation needs its source transaction.");
+        await using var tx = linked ? null : await db.BeginDocumentWriteAsync(ct);
         await db.LockDocumentRequestAsync("MiniErp.OrderRequest:" + input.RequestId, ct);
         var prior = await db.Orders.Include(x => x.Lines).SingleOrDefaultAsync(x => x.RequestId == input.RequestId, ct);
         if (prior is not null)
@@ -96,7 +103,7 @@ public sealed class OrderService(ErpDbContext db, StockService stock, IFinancePo
         Audit(order, actor, "CreateOrder");
         await db.SaveChangesAsync(ct);
         var detail = await DetailAsync(order.Id, ct);
-        await tx.CommitAsync(ct);
+        if (tx is not null) await tx.CommitAsync(ct);
         return detail;
     }
     public async Task<OrderDetail> TransitionAsync(int id, string action, OrderVersion input, RequestActor actor, CancellationToken ct, bool canSelfApprove = false, bool canApproveAboveLimit = false, bool canOverrideCreditLimit = false)
@@ -139,6 +146,7 @@ public sealed class OrderService(ErpDbContext db, StockService stock, IFinancePo
                 foreach (var line in order.Lines.OrderBy(x => x.ProductId))
                 {
                     var balance = await BalanceAsync(order.WarehouseId, line.ProductId, ct);
+                    await new LotService(db, clock).EnsureReservationAsync(balance, line.Quantity, ct);
                     balance.Reserve(line.Quantity); line.ReservedQuantity = line.Quantity;
                 }
         }
@@ -174,8 +182,13 @@ public sealed class OrderService(ErpDbContext db, StockService stock, IFinancePo
         if (previous is not null)
         {
             var postedLines = await db.StockDocuments.Where(x => x.Id == previous.StockDocumentId).SelectMany(x => x.Lines).ToArrayAsync(ct);
+            var priorLots = await new LotService(db, clock).DocumentLotsAsync(previous.StockDocumentId, false, ct);
+            var sameLots = input.Lines.All(l => DocumentFingerprint.Compute(LotService.Normalize(l.Lots) ?? []) ==
+                DocumentFingerprint.Compute(LotService.Normalize(priorLots.GetValueOrDefault(l.ProductId)?
+                    .Select(x => new StockLotInput(x.LotCode, x.Quantity, x.ManufactureDate, x.ExpiryDate)).ToArray()) ?? []));
             if (previous.OrderId != id || previous.IsReturn != input.IsReturn || postedLines.Length != input.Lines.Length ||
-                !input.Lines.All(l => postedLines.Any(x => x.ProductId == l.ProductId && x.Quantity == l.Quantity)))
+                !sameLots || !input.Lines.All(l => postedLines.Any(x => x.ProductId == l.ProductId &&
+                    (l.UnitId is null ? x.UnitId == null && x.Quantity == l.Quantity : x.UnitId == l.UnitId && x.EnteredQuantity == l.Quantity))))
                 throw ErpException.Conflict("request_id_conflict", "Mã yêu cầu đã dùng cho phiếu khác.");
             return await DetailAsync(id, ct);
         }
@@ -192,10 +205,14 @@ public sealed class OrderService(ErpDbContext db, StockService stock, IFinancePo
             CreatedAtUtc = Now
         };
         decimal amount = 0;
-        foreach (var item in input.Lines.OrderBy(x => x.ProductId))
+        foreach (var entered in input.Lines.OrderBy(x => x.ProductId))
         {
-            var line = order.Lines.SingleOrDefault(x => x.ProductId == item.ProductId)
+            var line = order.Lines.SingleOrDefault(x => x.ProductId == entered.ProductId)
                 ?? throw ErpException.Invalid("invalid_order_line", "Sản phẩm không thuộc đơn.");
+            var factor = entered.UnitId is null || entered.UnitId == line.BaseUnitId ? 1m :
+                entered.UnitId == line.SelectedUnitId ? line.UnitFactor!.Value :
+                throw ErpException.Invalid("fulfillment_unit", "Chọn đơn vị cơ sở hoặc quy cách đã chốt trên đơn.");
+            var item = entered with { Quantity = UnitConversion.BaseQuantity(entered.Quantity, factor) };
             if (item.Quantity > (input.IsReturn ? line.FulfilledQuantity - line.ReturnedQuantity : line.Quantity - line.FulfilledQuantity))
                 throw ErpException.Conflict("quantity_exceeded", "Số lượng vượt phần còn lại của đơn.");
             decimal? cost = order.Kind == OrderKind.Purchase ? line.UnitPrice : null;
@@ -230,15 +247,24 @@ public sealed class OrderService(ErpDbContext db, StockService stock, IFinancePo
                 Sku = line.Sku,
                 ProductName = line.ProductName,
                 Quantity = item.Quantity,
-                UnitCost = incoming ? cost : null
+                UnitCost = incoming ? cost : null,
+                UnitId = entered.UnitId, BaseUnitId = line.BaseUnitId,
+                UnitName = entered.UnitId == line.SelectedUnitId ? line.UnitName : null,
+                UnitFactor = entered.UnitId is null ? null : factor,
+                EnteredQuantity = entered.UnitId is null ? null : entered.Quantity,
+                EnteredUnitCost = entered.UnitId is not null && incoming && cost is { } baseCost ?
+                    order.Kind == OrderKind.Purchase && entered.UnitId == line.SelectedUnitId && line.EnteredUnitPrice is { } agreedPrice
+                        ? agreedPrice : UnitConversion.EnteredPrice(baseCost, factor) : null
             });
-            amount += Money.Round((beforeQuantity + item.Quantity) * line.UnitPrice) - Money.Round(beforeQuantity * line.UnitPrice);
+            amount += line.PricedQuantity(beforeQuantity + item.Quantity) - line.PricedQuantity(beforeQuantity);
         }
         db.StockDocuments.Add(doc);
         order.RefreshStatus(); order.UpdatedAtUtc = Now;
         db.Entry(order).Property(x => x.UpdatedAtUtc).IsModified = true;
         await db.SaveChangesAsync(ct);
-        await stock.PostAsync(doc.Id, actor, ct, linked: true);
+        await new LotService(db, clock).SaveDraftAsync(doc, input.Lines.ToDictionary(x => x.ProductId, x => x.Lots), ct, input.IsReturn);
+        await db.SaveChangesAsync(ct);
+        await stock.PostAsync(doc.Id, actor, ct, linked: true, returnOrderId: input.IsReturn ? id : null);
         db.OrderFulfillments.Add(new OrderFulfillment
         {
             OrderId = id,
@@ -280,7 +306,9 @@ public sealed class OrderService(ErpDbContext db, StockService stock, IFinancePo
         if (!original.IsReturn && order.Kind == OrderKind.Sales && order.Status != OrderStatus.Cancelled)
             foreach (var item in lines)
             {
-                (await BalanceAsync(order.WarehouseId, item.ProductId, ct)).Reserve(item.Quantity);
+                var balance = await BalanceAsync(order.WarehouseId, item.ProductId, ct);
+                await new LotService(db, clock).EnsureReservationAsync(balance, item.Quantity, ct);
+                balance.Reserve(item.Quantity);
                 order.Lines.Single(x => x.ProductId == item.ProductId).ReservedQuantity += item.Quantity;
             }
         order.RefreshStatus(); order.UpdatedAtUtc = Now;
@@ -318,19 +346,21 @@ public sealed class OrderService(ErpDbContext db, StockService stock, IFinancePo
         return approvalPolicy?.ThresholdVnd is not { } threshold || total < threshold || aboveLimit;
     }
     private async Task<bool> CanApproveAsync(TradeOrder order, Guid? actorId, bool selfApprove, bool aboveLimit, CancellationToken ct)
-        => CanApprove(order.Status, order.Lines.Sum(x => Money.Round(x.Quantity * x.UnitPrice)),
+        => CanApprove(order.Status, order.Lines.Sum(x => x.Total),
             await db.DocumentHistoryAsync("Order", order.Id, ct), actorId, selfApprove, aboveLimit);
     public async Task<OrderDetail> EditAsync(int id, OrderEditInput input, RequestActor actor, CancellationToken ct)
     {
         await using var tx = await db.BeginDocumentWriteAsync(ct);
         await LockCustomerThenOrderAsync(id, ct, input.PartnerId);
         var order = await LoadAsync(id, ct);
+        if (order.SourceQuotationId is not null)
+            throw ErpException.Conflict("quotation_order_frozen", "Giá và nội dung đơn từ báo giá đã được chốt. Hủy đơn nháp và phát hành báo giá mới nếu cần đổi.");
         if (input.Version != Convert.ToBase64String(order.Version)) throw ErpException.Conflict("stale_version", "Đơn đã thay đổi. Hãy tải lại.");
         var next = new OrderInput(order.RequestId, order.Kind, input.PartnerId, input.WarehouseId, input.Note, input.Lines, input.ExpectedDate);
         Validate(next);
         var originalHash = Fingerprint(order);
         if (originalHash == Fingerprint(next)) throw ErpException.Invalid("unchanged_order", "Cần thay đổi nội dung đơn trước khi lưu.");
-        var lines = await BuildLinesAsync(next, ct);
+        var lines = await BuildLinesAsync(next, ct, order.Lines);
         order.FreezeCreatePayload(originalHash);
         order.Edit(input.PartnerId, input.WarehouseId, CatalogRules.OptionalText(input.Note), input.ExpectedDate);
         db.RemoveRange(order.Lines);
@@ -345,31 +375,47 @@ public sealed class OrderService(ErpDbContext db, StockService stock, IFinancePo
         await tx.CommitAsync(ct);
         return detail;
     }
-    private async Task<List<OrderLine>> BuildLinesAsync(OrderInput input, CancellationToken ct)
+    private async Task<List<OrderLine>> BuildLinesAsync(OrderInput input, CancellationToken ct, IReadOnlyCollection<OrderLine>? original = null)
     {
         var ids = input.Lines.Select(x => x.ProductId).ToArray();
-        var products = await db.Products.AsNoTracking().Where(x => ids.Contains(x.Id) && x.IsActive).ToDictionaryAsync(x => x.Id, ct);
+        UnitSelection? Retained(OrderLineInput l)
+        {
+            var old = original?.SingleOrDefault(p => p.ProductId == l.ProductId && p.SelectedUnitId == l.UnitId && p.BaseUnitId is not null);
+            return old is null ? null : new UnitSelection(l.ProductId, old.BaseUnitId!.Value, old.SelectedUnitId!.Value, old.UnitName!, old.UnitFactor!.Value);
+        }
+        var changed = input.Lines.Where(l => l.UnitId is not null && Retained(l) is null).ToArray();
+        var units = changed.Length > 0 ? await new ProductUnitService(db, clock)
+            .ResolveManyAsync(changed.Select(l => (l.ProductId, l.UnitId)).ToArray(), ct) : [];
+        var products = await db.Products.FromSqlRaw("SELECT * FROM catalog.Products WITH(HOLDLOCK)").AsNoTracking().Where(x => ids.Contains(x.Id) && x.IsActive).ToDictionaryAsync(x => x.Id, ct);
         var partnerKind = input.Kind == OrderKind.Purchase ? PartnerKind.Supplier : PartnerKind.Customer;
         if (products.Count != ids.Length || !await db.Partners.AnyAsync(x => x.Id == input.PartnerId && x.Kind == partnerKind && x.IsActive, ct) ||
             !await db.Lookups.AnyAsync(x => x.Id == input.WarehouseId && x.Kind == LookupKind.Warehouse && x.IsActive, ct))
             throw ErpException.Invalid("invalid_reference", "Chọn đối tác, kho và sản phẩm đang sử dụng.");
-        return input.Lines.Select(x => new OrderLine { ProductId = x.ProductId, Sku = products[x.ProductId].Sku,
-            ProductName = products[x.ProductId].Name, Quantity = x.Quantity, UnitPrice = x.UnitPrice }).ToList();
+        return input.Lines.Select(x =>
+        {
+            var unit = Retained(x) ?? units.SingleOrDefault(u => u.ProductId == x.ProductId);
+            var result = new OrderLine { ProductId = x.ProductId, Sku = products[x.ProductId].Sku,
+                ProductName = products[x.ProductId].Name, Quantity = x.UnitId is null ? x.Quantity : UnitConversion.BaseQuantity(x.Quantity, unit!.Factor),
+                UnitPrice = x.UnitId is null ? x.UnitPrice : UnitConversion.BasePrice(x.UnitPrice, unit!.Factor) };
+            if (x.UnitId is not null) result.CaptureUnit(unit!, x.Quantity, x.UnitPrice);
+            return result;
+        }).ToList();
     }
-    private static void Validate(OrderInput input)
+    private static void Validate(OrderInput input, decimal? agreedAmount = null)
     {
         if (!Enum.IsDefined(input.Kind) || input.RequestId == Guid.Empty || input.Lines is not { Length: >= 1 and <= 50 } ||
             input.Lines.Any(x => x is null || x.ProductId == Guid.Empty) || input.Lines.Select(x => x.ProductId).Distinct().Count() != input.Lines.Length)
             throw ErpException.Invalid("invalid_order", "Chọn từ 1 đến 50 sản phẩm khác nhau.");
         if (CatalogRules.OptionalText(input.Note)?.Length > 300) throw ErpException.Invalid("invalid_note", "Ghi chú tối đa 300 ký tự.");
         foreach (var line in input.Lines) { StockBalance.RequirePositive(line.Quantity); CatalogRules.NonNegative(line.UnitPrice); }
-        if (input.Lines.Sum(x => Money.Round(x.Quantity * x.UnitPrice)) > 999_999_999_999m)
+        if ((agreedAmount ?? input.Lines.Sum(x => Money.Round(x.Quantity * x.UnitPrice))) > 999_999_999_999m)
             throw ErpException.Invalid("order_total_exceeded", "Tổng tiền đơn vượt giới hạn cho phép.");
     }
     private static string Fingerprint(TradeOrder order) => Fingerprint(new OrderInput(order.RequestId, order.Kind, order.PartnerId,
-        order.WarehouseId, order.Note, order.Lines.Select(x => new OrderLineInput(x.ProductId, x.Quantity, x.UnitPrice)).ToArray(), order.ExpectedDate));
+        order.WarehouseId, order.Note, order.Lines.Select(x => new OrderLineInput(x.ProductId, x.EnteredQuantity ?? x.Quantity, x.EnteredUnitPrice ?? x.UnitPrice, x.SelectedUnitId)).ToArray(), order.ExpectedDate));
     private static string Fingerprint(OrderInput input) => DocumentFingerprint.Compute(new { input.Kind, input.PartnerId, input.WarehouseId,
-        Note = CatalogRules.OptionalText(input.Note), input.ExpectedDate, Lines = input.Lines.OrderBy(x => x.ProductId).ToArray() });
+        Note = CatalogRules.OptionalText(input.Note), input.ExpectedDate, Lines = input.Lines.OrderBy(x => x.ProductId).Select(x => x.UnitId is null
+            ? (object)new { x.ProductId, x.Quantity, x.UnitPrice } : new { x.ProductId, x.Quantity, x.UnitPrice, x.UnitId }).ToArray() });
     private DateOnly Today => BusinessCalendar.DateAt(Now);
     private async Task AddFinanceAsync(TradeOrder order, int stockId, bool credit, decimal amount, CancellationToken ct)
     {
@@ -436,7 +482,7 @@ public sealed class OrderService(ErpDbContext db, StockService stock, IFinancePo
                 ? Math.Max(0, outstandingCost) : Math.Min(cost, Math.Max(0, outstandingCost));
         }
         await finance.AddInvoiceAsync(new FinanceSource(stockId, order.Id, Number(order.Kind, order.Id), order.PartnerId,
-            order.Kind == OrderKind.Purchase ? FinanceDirection.Payable : FinanceDirection.Receivable, credit, amount, cost, Now), ct);
+            order.Kind == OrderKind.Purchase ? FinanceDirection.Payable : FinanceDirection.Receivable, credit, amount, cost, Now, order.PaymentTermsDays), ct);
     }
     public Task<CreditExposure> CreditExposureAsync(int id, CancellationToken ct) => CustomerCredit.ForOrderAsync(db, id, ct);
     private async Task LockCustomerThenOrderAsync(int id, CancellationToken ct, Guid? nextPartner = null)
@@ -464,5 +510,5 @@ public sealed class OrderService(ErpDbContext db, StockService stock, IFinancePo
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
     private void Audit(TradeOrder order, RequestActor actor, string action, string? reason = null, string? inputVersion = null) => db.AuditEntries.Add(AuditEntry.Create(actor, Now, action, "Order", order.Id.ToString(), after: order.Status.ToString(), reason: reason, inputVersion: inputVersion));
     private OrderRow Row(TradeOrder x) => new(x.Id, Number(x.Kind, x.Id), x.Kind, x.Status, x.PartnerId, x.Partner.Name, x.WarehouseId, x.Warehouse.Name,
-        x.Lines.Sum(l => decimal.Round(l.Quantity * l.UnitPrice, 2, MidpointRounding.AwayFromZero)), x.CreatedAtUtc, Convert.ToBase64String(x.Version), x.ExpectedDate, x.ExpectedDate < Today && x.Status is OrderStatus.Approved or OrderStatus.Partial);
+        x.Lines.Sum(l => l.Total), x.CreatedAtUtc, Convert.ToBase64String(x.Version), x.ExpectedDate, x.ExpectedDate < Today && x.Status is OrderStatus.Approved or OrderStatus.Partial);
 }

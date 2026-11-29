@@ -24,9 +24,13 @@ using MiniErp.Application.Orders;
 using MiniErp.Infrastructure.Orders;
 using MiniErp.Infrastructure.Finance;
 using MiniErp.Infrastructure.Reporting;
+using MiniErp.Application.Assistant;
+using MiniErp.Infrastructure.Assistant;
+using MiniErp.Api.Assistant;
 
 var commands = new[] { "--migrate", "--seed", "--provision-admin" };
 var builder = WebApplication.CreateBuilder(args.Where(arg => !commands.Contains(arg)).ToArray());
+TrustedProxy.Configure(builder.Services, builder.Configuration);
 var connection = builder.Configuration.GetConnectionString("Erp")
     ?? throw new InvalidOperationException("Set ConnectionStrings__Erp to the MiniErp SQL Server database.");
 
@@ -59,11 +63,28 @@ builder.Services.AddSingleton(services =>
     return new OrderApprovalPolicy(threshold);
 });
 builder.Services.AddScoped<OrderService>();
+builder.Services.AddScoped<QuotationService>();
+builder.Services.AddScoped<PricingService>();
+builder.Services.AddScoped<ProductUnitService>();
+builder.Services.AddScoped<PlanningService>();
+builder.Services.AddScoped<LotService>();
+builder.Services.AddScoped<BarcodeService>();
 builder.Services.AddScoped<OrderDemoSeed>();
 builder.Services.AddScoped<FinanceService>();
 builder.Services.AddScoped<IFinancePosting>(sp => sp.GetRequiredService<FinanceService>());
 builder.Services.AddScoped<FinanceReport>();
 builder.Services.AddScoped<OperationsReport>();
+builder.Services.AddScoped<SalesAnalysis>();
+builder.Services.AddScoped<PurchasingAnalysis>();
+builder.Services.AddScoped<WarehouseAnalysis>();
+builder.Services.AddOptions<AssistantSettings>().BindConfiguration("Assistant")
+    .Validate(settings => settings.IsValid(), "Invalid Assistant settings.").ValidateOnStart();
+builder.Services.AddHttpClient<AssistantProvider>(client => client.Timeout = Timeout.InfiniteTimeSpan)
+    .RemoveAllLoggers()
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
+builder.Services.AddScoped<AssistantService>();
+builder.Services.AddSingleton<AssistantDispatch>();
+builder.Services.AddScoped<IAssistantEvidence, AssistantEvidence>();
 builder.Services.AddScoped<ProductWorkbook>();
 builder.Services.AddSingleton<AccessTokenIssuer>();
 builder.Services.AddOptions<AuthSettings>().BindConfiguration("Auth")
@@ -116,6 +137,7 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = 429;
     options.AddPolicy("login", http => ByAddress(http, 20));
     options.AddPolicy("session", http => ByAddress(http, 60));
+    options.AddPolicy("assistant", http => ByAddress(http, 120));
 });
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
     context.ProblemDetails.Extensions["correlationId"] = context.HttpContext.TraceIdentifier);
@@ -161,6 +183,7 @@ if (args.Any(commands.Contains))
     return;
 }
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (http, next) =>
@@ -202,8 +225,16 @@ api.MapIdentityEndpoints();
 api.MapCatalog();
 api.MapInventory();
 api.MapOrders();
+api.MapQuotations();
+api.MapPricing();
+api.MapProductUnits();
+api.MapPlanning();
+api.MapLots();
+api.MapBarcodes();
 api.MapFinance();
 api.MapOperationsReports();
+api.MapBiReports();
+api.MapAssistant();
 
 await app.RunAsync();
 

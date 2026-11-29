@@ -1,5 +1,4 @@
 using System.Linq.Expressions;
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using MiniErp.Application;
 using MiniErp.Application.Catalog;
@@ -11,6 +10,31 @@ namespace MiniErp.Infrastructure.Catalog;
 
 public sealed class CatalogService(ErpDbContext db, TimeProvider clock)
 {
+    public async Task<Page<ProductChoice>> ProductChoicesAsync(string? search, Guid? categoryId, Guid? includedId,
+        int page, int size, CancellationToken ct)
+    {
+        var text = search?.Trim() ?? "";
+        var query = db.Products.AsNoTracking().TagWith("ProductAutocomplete");
+        if (includedId is not null) query = query.Where(x => x.Id == includedId);
+        else
+        {
+            query = query.Where(x => x.IsActive && (categoryId == null || x.CategoryId == categoryId));
+            if (text.Length > 0)
+            {
+                // Exact SKU uses the unique index before the broader name search.
+                var exact = await Choices(query.Where(x => x.Sku == text)).SingleOrDefaultAsync(ct);
+                if (exact is not null) return new(page == 1 ? [exact] : [], page, size, 1);
+                query = query.Where(x => x.Sku.StartsWith(text) || x.Name.Contains(text));
+            }
+        }
+        var total = await query.CountAsync(ct);
+        var rows = await Choices(query.OrderBy(x => x.Sku).ThenBy(x => x.Id).Skip((page - 1) * size).Take(size)).ToArrayAsync(ct);
+        return new(rows, page, size, total);
+    }
+
+    private static IQueryable<ProductChoice> Choices(IQueryable<Product> query) => query.Select(x =>
+        new ProductChoice(x.Id, x.Sku, x.Name, x.Unit.Name, x.IsActive, x.PurchasePrice, x.SalePrice, x.UnitId));
+
     public Task<Page<ProductResponse>> ListProductsAsync(CatalogPageQuery filter, Guid? categoryId, CancellationToken ct)
     {
         var query = db.Products.AsNoTracking();
@@ -36,10 +60,20 @@ public sealed class CatalogService(ErpDbContext db, TimeProvider clock)
 
     public async Task<ProductResponse> SaveProductAsync(Guid? id, ProductInput input, RequestActor actor, CancellationToken ct)
     {
+        await using var tx = await db.BeginDocumentWriteAsync(ct);
         var now = clock.GetUtcNow().UtcDateTime;
-        var product = id is null ? new Product { CreatedAtUtc = now } : await db.Products.FindAsync([id.Value], ct)
+        var product = id is null ? new Product { CreatedAtUtc = now } : await db.Products
+            .FromSqlInterpolated($"SELECT * FROM catalog.Products WITH (XLOCK,HOLDLOCK) WHERE Id={id.Value}").SingleOrDefaultAsync(ct)
             ?? throw ErpException.Missing("product_missing", "Sản phẩm không tồn tại.");
         if (id is not null) RequireVersion(input.Version, product.Version);
+        if (id is not null && product.UnitId != input.UnitId &&
+            (await db.Set<MiniErp.Domain.Inventory.InventoryPolicy>().AnyAsync(l => l.ProductId == product.Id, ct) ||
+             await db.Set<MiniErp.Domain.Inventory.LotTracking>().AnyAsync(l => l.ProductId == product.Id, ct) ||
+             await db.Set<ProductBarcode>().AnyAsync(l => l.ProductId == product.Id, ct) ||
+             await db.Set<ProductUnit>().AnyAsync(l => l.ProductId == product.Id, ct) ||
+             await db.OrderLines.AnyAsync(l => l.ProductId == product.Id, ct) ||
+             await db.StockDocuments.AnyAsync(d => d.Lines.Any(l => l.ProductId == product.Id), ct)))
+            throw ErpException.Conflict("product_unit_in_use", "Sản phẩm đã có chứng từ mua, bán hoặc kho. Tạo mã sản phẩm mới nếu cần đổi đơn vị cơ sở.");
 
         var references = await db.Lookups.AsNoTracking()
             .Where(x => x.Id == input.CategoryId || x.Id == input.UnitId)
@@ -58,7 +92,7 @@ public sealed class CatalogService(ErpDbContext db, TimeProvider clock)
             throw ErpException.Invalid("invalid_image_url", "Đường dẫn ảnh phải dùng HTTPS.");
         }
 
-        var before = id.HasValue ? Snapshot(product.Sku, product.Name, product.IsActive) : null;
+        var before = id.HasValue ? ProductSnapshot(product) : null;
         product.Sku = CatalogRules.NormalizeCode(input.Sku);
         product.Name = input.Name.Trim();
         product.CategoryId = input.CategoryId;
@@ -73,9 +107,11 @@ public sealed class CatalogService(ErpDbContext db, TimeProvider clock)
         if (id is null) db.Products.Add(product);
 
         Audit(actor, id is null ? "CreateProduct" : "UpdateProduct", "Product", product.Id, before,
-            Snapshot(product.Sku, product.Name, product.IsActive));
+            ProductSnapshot(product));
         await db.SaveChangesAsync(ct);
-        return await GetProductAsync(product.Id, ct);
+        var result = await GetProductAsync(product.Id, ct);
+        await tx.CommitAsync(ct);
+        return result;
     }
 
     public Task<Page<LookupResponse>> ListLookupsAsync(LookupKind kind, CatalogPageQuery filter, CancellationToken ct)
@@ -104,14 +140,14 @@ public sealed class CatalogService(ErpDbContext db, TimeProvider clock)
             ?? throw ErpException.Missing("lookup_missing", "Bản ghi danh mục không tồn tại.");
         if (id is not null) RequireVersion(input.Version, row.Version);
 
-        var before = id.HasValue ? Snapshot(row.Code, row.Name, row.IsActive) : null;
+        var before = id.HasValue ? new { row.Code, row.Name, row.IsActive } : null;
         row.Code = CatalogRules.NormalizeCode(input.Code);
         row.Name = input.Name.Trim();
         row.IsActive = input.IsActive;
         if (id is null) db.Lookups.Add(row);
 
         Audit(actor, id is null ? "CreateLookup" : "UpdateLookup", kind.ToString(), row.Id, before,
-            Snapshot(row.Code, row.Name, row.IsActive));
+            new { row.Code, row.Name, row.IsActive });
         await db.SaveChangesAsync(ct);
         return new LookupResponse(row.Id, row.Code, row.Name, row.IsActive, row.Version);
     }
@@ -145,7 +181,7 @@ public sealed class CatalogService(ErpDbContext db, TimeProvider clock)
         if (kind == PartnerKind.Customer && id is not null && limit != oldLimit && !canChangeCreditLimit)
             throw ErpException.Forbidden("credit_limit_change_required", "Bạn cần quyền điều chỉnh hạn mức tín dụng.");
 
-        var before = id.HasValue ? Snapshot(row.Code, row.Name, row.IsActive) : null;
+        var before = id.HasValue ? PartnerSnapshot(row) : null;
         row.Code = CatalogRules.NormalizeCode(input.Code);
         row.Name = input.Name.Trim();
         row.Phone = CatalogRules.OptionalText(input.Phone);
@@ -158,23 +194,25 @@ public sealed class CatalogService(ErpDbContext db, TimeProvider clock)
         if (id is null) db.Partners.Add(row);
 
         Audit(actor, id is null ? "CreatePartner" : "UpdatePartner", kind.ToString(), row.Id, before,
-            Snapshot(row.Code, row.Name, row.IsActive));
+            PartnerSnapshot(row));
         if (kind == PartnerKind.Customer && (id is null || oldLimit != limit))
-            db.AuditEntries.Add(AuditEntry.Create(actor, clock.GetUtcNow().UtcDateTime,
+            db.AuditEntries.Add(AuditEntry.Change(actor, clock.GetUtcNow().UtcDateTime,
                 id is null ? "SetInitialCreditLimit" : "ChangeCreditLimit", "Customer", row.Id.ToString(),
-                before: id is null ? null : oldLimit.ToString("G29", CultureInfo.InvariantCulture),
-                after: limit.ToString("G29", CultureInfo.InvariantCulture)));
+                before: id is null ? null : new { CreditLimit = oldLimit }, after: new { CreditLimit = limit }));
         await db.SaveChangesAsync(ct);
         var result = await GetPartnerAsync(kind, row.Id, ct);
         await transaction.CommitAsync(ct);
         return result;
     }
 
-    private void Audit(RequestActor actor, string action, string entity, Guid id, string? before, string after) =>
-        db.AuditEntries.Add(AuditEntry.Create(actor, clock.GetUtcNow().UtcDateTime, action, entity, id.ToString(),
+    private void Audit(RequestActor actor, string action, string entity, Guid id, object? before, object after) =>
+        db.AuditEntries.Add(AuditEntry.Change(actor, clock.GetUtcNow().UtcDateTime, action, entity, id.ToString(),
             before: before, after: after));
 
-    private static string Snapshot(string code, string name, bool active) => $"{code} / {name} / Active={active}";
+    private static object ProductSnapshot(Product row) => new
+    { row.Sku, row.Name, row.CategoryId, row.UnitId, row.PurchasePrice, row.SalePrice, row.MinimumStock, row.IsActive };
+    private static object PartnerSnapshot(BusinessPartner row) => new
+    { row.Code, row.Name, row.CreditLimit, row.PaymentTermsDays, row.IsActive };
 
     private static void RequireVersion(byte[]? requested, byte[] stored)
     {

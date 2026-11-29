@@ -23,7 +23,9 @@ internal static class DocumentTransactions
         if (db.ChangeTracker.HasChanges())
             throw new InvalidOperationException("Save pending changes before starting a document command.");
         db.ChangeTracker.Clear();
-        return new DocumentTransaction(db, await db.Database.BeginTransactionAsync(ct));
+        var tx = new DocumentTransaction(db, await db.Database.BeginTransactionAsync(ct));
+        try { await db.LockLotTrackingAsync(ct); return tx; }
+        catch { await tx.DisposeAsync(); throw; }
     }
 
     public static async Task<IDbContextTransaction?> BeginDocumentReadAsync(this ErpDbContext db, CancellationToken ct) =>
@@ -40,5 +42,13 @@ internal static class DocumentTransactions
             DECLARE @result int;
             EXEC @result = sys.sp_getapplock @Resource={resource}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000;
             IF @result < 0 THROW 51001, 'Document request lock could not be acquired.', 1;
+            """, ct);
+
+    // All document writers take shared access before any reference/position lock; cutover takes exclusive access.
+    public static Task LockLotTrackingAsync(this ErpDbContext db, CancellationToken ct) =>
+        db.Database.ExecuteSqlRawAsync("""
+            DECLARE @result int;
+            EXEC @result = sys.sp_getapplock @Resource='MiniErp.LotTracking', @LockMode='Shared', @LockOwner='Transaction', @LockTimeout=10000;
+            IF @result < 0 THROW 51001, 'Lot tracking lock could not be acquired.', 1;
             """, ct);
 }

@@ -1,8 +1,10 @@
--- Run against MiniErp on the local developer instance with sqlcmd -b.
+-- Run against a QUIET MiniErp development/test database with sqlcmd -b.
 -- COPY_ONLY preserves the differential base. Restore always targets new database and file names.
 SET NOCOUNT ON;
-IF DB_NAME() <> N'MiniErp' OR CONVERT(nvarchar(128),SERVERPROPERTY('Edition')) NOT LIKE '%Developer%'
-    THROW 51000, 'Select the MiniErp development database on Developer Edition.', 1;
+DECLARE @source sysname = DB_NAME();
+IF (@source <> N'MiniErp' AND @source <> N'MiniErp_Test' AND @source NOT LIKE N'MiniErp[_]Test[_]%')
+    OR CONVERT(nvarchar(128),SERVERPROPERTY('Edition')) NOT LIKE '%Developer%'
+    THROW 51000, 'Select a MiniErp development/test database on Developer Edition.', 1;
 IF (SELECT COUNT(*) FROM sys.database_files) <> 2
     THROW 51001, 'This drill expects one data file and one log file.', 1;
 DECLARE @id varchar(32) = REPLACE(CONVERT(varchar(36),NEWID()),'-','');
@@ -18,10 +20,10 @@ SET @log = CONCAT(@log, CASE WHEN RIGHT(@log,1) <> @sep THEN @sep END, @target, 
 DECLARE @logicalData sysname = (SELECT name FROM sys.database_files WHERE type = 0);
 DECLARE @logicalLog sysname = (SELECT name FROM sys.database_files WHERE type = 1);
 IF DB_ID(@target) IS NOT NULL THROW 51003, 'Restore target already exists.', 1;
-BACKUP DATABASE MiniErp TO DISK = @path WITH COPY_ONLY, CHECKSUM, COMPRESSION;
+BACKUP DATABASE @source TO DISK = @path WITH COPY_ONLY, CHECKSUM, COMPRESSION;
 RESTORE VERIFYONLY FROM DISK = @path WITH CHECKSUM;
 RESTORE DATABASE @target FROM DISK = @path WITH MOVE @logicalData TO @data, MOVE @logicalLog TO @log, CHECKSUM, RECOVERY;
-DBCC CHECKDB(@target) WITH NO_INFOMSGS, ALL_ERRORMSGS;
+DBCC CHECKDB(@target) WITH NO_INFOMSGS, ALL_ERRORMSGS, MAXDOP=2;
 DECLARE @check nvarchar(max) = 'SELECT DB_NAME() AS RestoredDatabase, (SELECT COUNT(*) FROM dbo.__EFMigrationsHistory) AS Migrations,
     (SELECT COUNT_BIG(*) FROM catalog.Products) AS Products, (SELECT COUNT_BIG(*) FROM inventory.Movements) AS Movements';
 DECLARE @exec nvarchar(260) = QUOTENAME(@target) + '.sys.sp_executesql';

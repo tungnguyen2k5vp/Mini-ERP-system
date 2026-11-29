@@ -1,0 +1,79 @@
+.role-guide { max-width: 1110px; }
+.role-guide > .page-heading { margin-bottom: 1.25rem; }
+.role-guide-intro {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1.15rem;
+  padding: 1.55rem;
+  margin-bottom: 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #e8f0e4;
+}
+.role-guide-intro h2 { font-size: 1.45rem; letter-spacing: -.025em; }
+.role-guide-intro p { margin-top: .35rem; max-width: 65ch; color: #365546; line-height: 1.6; }
+.role-guide-symbol {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--accent);
+}
+.role-guide-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(15rem, 1fr);
+  align-items: start;
+  gap: 1.2rem;
+}
+.role-guide-steps { list-style: none; padding: 0; margin: 0; }
+.role-guide-steps > li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: .85rem;
+  padding: 1.1rem 0 .6rem;
+  border-top: 1px solid var(--line);
+}
+.role-guide-steps > li:last-child { padding-bottom: 0; }
+.role-guide-number {
+  display: grid;
+  place-items: center;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--canvas);
+  color: var(--accent);
+  font-size: .86rem;
+  font-weight: 700;
+}
+.role-guide-steps h3, .role-guide-handoffs dt { font-weight: 650; }
+.role-guide-steps h3 { margin: .21rem 0 .3rem; }
+.role-guide-links { display: flex; flex-wrap: wrap; column-gap: 1.25rem; }
+.role-guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 44px;
+  color: var(--accent);
+  font-size: .88rem;
+  font-weight: 650;
+  border-radius: 4px;
+  text-underline-offset: .23em;
+}
+.role-guide-link:hover { color: var(--accent-hover); text-decoration: underline; }
+.role-guide-link svg { flex: none; }
+.role-guide-aside { display: grid; gap: 1rem; min-width: 0; }
+.role-guide-handoffs dd { font-size: .92rem; margin: .3rem 0 0; }
+.role-guide-handoffs > div + div { margin-top: .85rem; padding-top: .85rem; border-top: 1px solid var(--line); }
+.role-guide-tip { background: #f0f4ed; }
+.role-guide-tip p { font-size: .92rem; }
+.role-guide-tip .role-guide-link { margin-bottom: -.55rem; }
+
+@media (max-width: 650px) {
+  .role-guide-columns { grid-template-columns: minmax(0, 1fr); }
+  .role-guide-intro { gap: .8rem; padding: 1.1rem; align-items: start; }
+  .role-guide-intro h2 { font-size: 1.25rem; }
+  .role-guide-symbol { width: 2.8rem; height: 2.8rem; }
+  .role-guide-steps > li { gap: .65rem; }
+}

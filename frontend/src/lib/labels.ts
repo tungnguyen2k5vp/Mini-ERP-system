@@ -30,6 +30,10 @@ export function permissionLabel(permission: string) {
     'Reports.Sensitive': 'Xem báo cáo tài chính',
     'Orders.SelfApprove': 'Duyệt đơn do chính mình lập, sửa hoặc gửi duyệt',
     'Orders.ApproveAboveLimit': 'Duyệt đơn vượt hạn mức phê duyệt',
+    'Pricing.OverridePrice': 'Sửa giá báo giá thủ công',
+    'Pricing.ApproveDiscount': 'Duyệt báo giá chiết khấu trên 10%',
+    'Pricing.Manage': 'Quản lý bảng giá và nhóm khách hàng',
+    'Inventory.Plan': 'Thiết lập chính sách tồn kho và đề xuất nhập hàng',
   }
   if (special[permission]) return special[permission]
   const [module = '', action = ''] = permission.split('.')

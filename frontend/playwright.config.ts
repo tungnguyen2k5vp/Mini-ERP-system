@@ -1,4 +1,7 @@
-import { defineConfig, devices } from '@playwright/test'
+﻿import { defineConfig, devices } from '@playwright/test'
+
+const crossEngineSpecs = ['p0-reconciliation', 'document-workflow', 'credit-finance', 'technical-hardening', 'quotations',
+  'pricing', 'planning', 'unit-conversion', 'lots', 'barcodes', 'bi', 'assistant'].map(spec => '**/' + spec + '.spec.ts')
 
 export default defineConfig({
   testDir: './e2e',
@@ -12,7 +15,7 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], channel: process.env.CI ? undefined : 'chrome' } },
     {
-      name: 'firefox', testMatch: ['**/p0-reconciliation.spec.ts', '**/document-workflow.spec.ts', '**/credit-finance.spec.ts'],
+      name: 'firefox', testMatch: crossEngineSpecs,
       use: {
         ...devices['Desktop Firefox'],
         // Native GPU composition crashes this Firefox build during axe contrast checks on Windows.
@@ -21,6 +24,6 @@ export default defineConfig({
         } } : {},
       },
     },
-    { name: 'webkit', testMatch: ['**/p0-reconciliation.spec.ts', '**/document-workflow.spec.ts', '**/credit-finance.spec.ts'], use: devices['Desktop Safari'] },
+    { name: 'webkit', testMatch: crossEngineSpecs, use: devices['Desktop Safari'] },
   ],
 })

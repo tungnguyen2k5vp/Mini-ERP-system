@@ -37,7 +37,7 @@ public static class CustomerCredit
         return result;
     }
     internal static Task<CreditExposure> ForLockedOrderAsync(ErpDbContext db, TradeOrder order, CancellationToken ct) =>
-        CalculateAsync(db, order.PartnerId, order.Lines.Sum(x => Money.Round(x.Quantity * x.UnitPrice)),
+        CalculateAsync(db, order.PartnerId, order.Lines.Sum(x => x.Total),
             order.Status is OrderStatus.Draft or OrderStatus.PendingApproval or OrderStatus.ReturnedForRevision, ct);
     private static async Task<CreditExposure> CalculateAsync(ErpDbContext db, Guid partnerId, decimal amount, bool addOrder, CancellationToken ct)
     {
@@ -60,8 +60,10 @@ public static class CustomerCredit
             ) debt
             """).SingleAsync(ct);
         var unbilled = await db.Database.SqlQuery<decimal>($"""
-            SELECT COALESCE(SUM(CAST(ROUND(CAST(l.Quantity AS decimal(16,4))*CAST(l.UnitPrice AS decimal(16,4)),2)
-                -ROUND(CAST(l.FulfilledQuantity AS decimal(16,4))*CAST(l.UnitPrice AS decimal(16,4)),2) AS decimal(28,2))),0) AS [Value]
+            SELECT COALESCE(SUM(CAST(CASE WHEN l.NetAmount IS NOT NULL THEN l.NetAmount
+                - orders.PriceAtQuantity(l.NetAmount,l.Quantity,l.FulfilledQuantity)
+                ELSE ROUND(CAST(l.Quantity AS decimal(16,4))*CAST(l.UnitPrice AS decimal(16,4)),2)
+                -ROUND(CAST(l.FulfilledQuantity AS decimal(16,4))*CAST(l.UnitPrice AS decimal(16,4)),2) END AS decimal(28,2))),0) AS [Value]
             FROM orders.Orders o JOIN orders.OrderLines l ON l.OrderId=o.Id
             WHERE o.PartnerId={partnerId} AND o.Kind=2 AND o.Status IN (3,4)
             """).SingleAsync(ct);
