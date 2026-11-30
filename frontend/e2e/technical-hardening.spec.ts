@@ -87,8 +87,16 @@ test('audit timeline filters a product and shows actual before and after values'
   await expect(page.getByRole('link', { name: 'Chỉnh sửa', exact: true })).toBeVisible()
   const id = page.url().split('/').pop()!
   await page.goto('/nhat-ky')
+  const filtered = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api/v1/audit' && url.searchParams.get('search') === id && url.searchParams.get('entity') === 'Product'
+  })
   await page.getByRole('searchbox', { name: 'Tìm nhật ký', exact: true }).fill(id)
   await page.getByRole('combobox', { name: 'Loại bản ghi', exact: true }).selectOption('Product')
+  const response = await filtered
+  expect(response.status()).toBe(200)
+  const audit = await response.json()
+  await expect(page.getByRole('table', { name: 'Nhật ký hệ thống', exact: true }).getByRole('row')).toHaveCount(audit.items.length + 1)
   await page.getByRole('button', { name: 'Xem dòng thời gian', exact: true }).click()
   const event = page.getByRole('list', { name: 'Dòng thời gian thay đổi' }).getByRole('listitem').first()
   await expect(event).toContainText('Sửa sản phẩm')
