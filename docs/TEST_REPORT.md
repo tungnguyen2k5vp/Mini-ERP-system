@@ -1,5 +1,11 @@
 # Test report
 
+## GitHub merge verification · 30 November 2026
+
+The first V3 GitHub run [46222740430](https://github.com/tungnguyen2k5vp/Mini-ERP-system/actions/runs/46222740430) passed the Release build, **24 unit + 132 SQL integration tests** (one capacity opt-in skipped), frontend checks and **98 browser cases**, then failed the Compose runtime dashboard read with HTTP 500. This is a failed overall CI run, not a completed release pass.
+
+The restricted runtime principal lacked EXECUTE on `orders.PriceAtQuantity`; local impersonation reproduced SQL error 229 on an isolated restored test database. The provisioner now grants execution of that exact function. The focused SQL regression run passed **4/4** (`.work/v3/merge-runtime-tests.log`), exercising actual provisioner grants and checking that schema execution, DDL and financial/audit writes remain unavailable; Compose logs are now collected for future diagnostics. Full verification is repeated on the pull request before merge.
+
 ## Latest V3 evidence · 29 November 2026
 
 F: **24 unit + 131 integration/application passed**, one opt-in capacity skipped; **9/9 assistant browser cases** across Chromium/Firefox/WebKit; frontend typecheck/lint/build/**10 Vitest**, desktop/mobile Axe/overflow and independent visual review passed. Migration13 matches the EF model and preserved measured commercial/unit/barcode/lot history. The real AI provider remains disabled/unconfigured; provider success uses a fake HttpMessageHandler and the reconnect browser case explicitly mocks transport. [F implementation and evidence](V3_MILESTONE_F.md).

@@ -18,6 +18,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON SCHEMA::auth TO minierp_app;
 GRANT SELECT, INSERT, UPDATE ON SCHEMA::catalog TO minierp_app;
 GRANT SELECT, INSERT, UPDATE ON SCHEMA::inventory TO minierp_app;
 GRANT SELECT, INSERT, UPDATE ON SCHEMA::orders TO minierp_app;
+GRANT EXECUTE ON OBJECT::orders.PriceAtQuantity TO minierp_app;
 GRANT SELECT, INSERT ON SCHEMA::finance TO minierp_app;
 GRANT SELECT, INSERT ON SCHEMA::audit TO minierp_app;
 GRANT SELECT, INSERT, UPDATE ON SCHEMA::assistant TO minierp_app;

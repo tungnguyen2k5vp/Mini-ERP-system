@@ -133,6 +133,7 @@ jobs:
         run: |
           mkdir -p artifacts/screenshots
           docker logs minierp-ci-sql > artifacts/sql.log 2>&1 || true
+          docker compose logs --no-color api migrate provision web > artifacts/compose.log 2>&1 || true
           if test -f artifacts/browser-start; then
             find docs/screenshots -type f -newer artifacts/browser-start -exec cp -- {} artifacts/screenshots/ \;
           fi

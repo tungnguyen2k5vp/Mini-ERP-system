@@ -92,6 +92,8 @@ On 29 November 2026, the follow-up nginx/container check was blocked before imag
 
 ## GitHub Actions
 
+The runtime principal also needs `EXECUTE ON OBJECT::orders.PriceAtQuantity` for exact discounted/prorated values in the dashboard and sales reports. Table/schema SELECT does not grant execution of this scalar function. The provisioner grants only this function, not EXECUTE across the orders schema or DDL/financial-history writes. `SecurityBoundaryTests` reads the provisioner's actual grants, impersonates a transaction-local user, checks the calculation and restricted privileges, then rolls back the principal and changes.
+
 `.github/workflows/ci.yml` runs on pushes, pull requests and manual dispatch. It requests only `contents: read`, cancels superseded branch runs and publishes no images or deployments. It generates fresh masked SQL, application and signing credentials inside each disposable job; no repository credential is required.
 
 The job starts SQL Server on runner loopback, waits for an actual query, performs locked NuGet restore and `npm ci --ignore-scripts`, builds/tests the backend against `MiniErp_Test_CI`, and runs frontend lint/type checks/unit tests/build. Browser tests use a separately migrated and seeded `MiniErp_Test_Browser` database and the normal API/Vite entry points. The entire Playwright suite runs, including existing identity/catalog/inventory and purchasing/sales/finance/report flows and mobile accessibility checks.

@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Xml.Linq;
+using Dapper;
+using Microsoft.Data.SqlClient;
 using MiniErp.Application;
 using MiniErp.Application.Auth;
 using MiniErp.Application.Catalog;
@@ -18,6 +20,43 @@ namespace MiniErp.IntegrationTests;
 [Collection("SqlServer")]
 public sealed class SecurityBoundaryTests(ErpFixture fixture)
 {
+    [SqlServerFact]
+    public async Task Provisioned_runtime_can_calculate_report_prices_without_schema_or_financial_write_permissions()
+    {
+        var provisioner = Path.GetFullPath("../../../../../../deploy/provision-runtime.sh", AppContext.BaseDirectory);
+        var grants = string.Join('\n', File.ReadLines(provisioner).Where(line => line.StartsWith("GRANT ", StringComparison.Ordinal)))
+            .Replace(" TO minierp_app;", " TO [MiniErp_RuntimeRegression];", StringComparison.Ordinal);
+        await using var sql = new SqlConnection(Environment.GetEnvironmentVariable("ConnectionStrings__Erp"));
+        await sql.OpenAsync();
+        await using var transaction = await sql.BeginTransactionAsync();
+        await sql.ExecuteAsync(new CommandDefinition("CREATE USER [MiniErp_RuntimeRegression] WITHOUT LOGIN;\n" + grants,
+            transaction: transaction));
+        await sql.ExecuteAsync(new CommandDefinition("EXECUTE AS USER='MiniErp_RuntimeRegression';", transaction: transaction));
+        try
+        {
+            Assert.Equal(0.33m, await sql.ExecuteScalarAsync<decimal>(new CommandDefinition(
+                "SELECT orders.PriceAtQuantity(1,3,1);", transaction: transaction)));
+            foreach (var permission in new[]
+            {
+                "HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','CREATE TABLE')",
+                "HAS_PERMS_BY_NAME('orders','SCHEMA','EXECUTE')",
+                "HAS_PERMS_BY_NAME('finance','SCHEMA','UPDATE')",
+                "HAS_PERMS_BY_NAME('finance','SCHEMA','DELETE')",
+                "HAS_PERMS_BY_NAME('audit','SCHEMA','UPDATE')",
+                "HAS_PERMS_BY_NAME('audit','SCHEMA','DELETE')"
+            })
+                Assert.Equal(0, await sql.ExecuteScalarAsync<int>(new CommandDefinition("SELECT " + permission,
+                    transaction: transaction)));
+        }
+        finally
+        {
+            await sql.ExecuteAsync(new CommandDefinition("REVERT;", transaction: transaction));
+            await transaction.RollbackAsync();
+        }
+        Assert.Equal(0, await sql.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM sys.database_principals WHERE name='MiniErp_RuntimeRegression';"));
+    }
+
     [SqlServerFact]
     public async Task Ordinary_roles_keep_operational_quantities_without_unauthorized_costs_or_purchase_contracts()
     {
