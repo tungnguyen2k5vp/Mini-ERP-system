@@ -1,5 +1,11 @@
 # Bàn giao MiniErp
 
+## V3 bàn giao local · 29/11/2026
+
+Đọc [A](V3_MILESTONE_A.md), [B](V3_MILESTONE_B.md), [C](V3_MILESTONE_C.md), [D](V3_MILESTONE_D.md), [E](V3_MILESTONE_E.md), [F](V3_MILESTONE_F.md) và [G](V3_MILESTONE_G.md) trước các ghi chép V2 lịch sử bên dưới. A–G đã bàn giao local; migration mới nhất là 13 (`ReadOnlyAssistant`). Hồi quy cuối đạt 98/98 trên ba engine. G có diễn tập khôi phục/nâng cấp giữ lịch sử, đo hiệu năng, kiểm tra quyền runtime/advisories, cấu hình production riêng và tài liệu portfolio với 50 câu hỏi V3 đầy đủ. Bản local dùng `MiniErp_Test_V3_Browser_20261127` (web 5186/API 5168). Trợ lý AI đang tắt/chưa cấu hình: tài liệu và lịch sử vẫn hoạt động; provider success chỉ kiểm thử bằng fake transport có ghi rõ.
+
+Giữ thay đổi hướng dẫn vai trò ban đầu (`.work/v3/user-changes-before.patch`). Không reset DB, sửa ledger cũ hoặc cấu hình Codex/9router. Chỉ push GitHub khi người dùng yêu cầu; merge và deploy production cần phạm vi cho phép riêng. `.work/v3/` chứa evidence local và secret bị Git bỏ qua; không in/commit thông tin xác thực. Hai DB restore mới được giữ lại sau drill; tên và kết quả trong `g-recovery.json` / `g-upgrade.json`. Runtime-grant probe chỉ ghi trong transaction rồi rollback. [Trạng thái nghiệm thu](TEST_REPORT.md) · [Giới hạn môi trường](KNOWN_ISSUES.md) · [Bước vận hành tiếp theo](NEXT_STEPS.md).
+
 ## Mốc 3 · Hạn mức và sửa sai phiếu thu chi · 27/11/2026
 
 Migration thứ bảy là `20261127041408_CreditAndPaymentCorrections`. Khi duyệt đơn bán, hệ thống khóa khách hàng, cộng nợ hóa đơn và cam kết chưa giao, rồi so với hạn mức. Hạn mức bằng 0 là không giới hạn. Duyệt vượt mức cần quyền riêng và lý do. Phiếu đảo có liên kết tới phiếu thu, chi hoặc hoàn tiền gốc. Sao kê áp dụng bút toán đảo từ lúc ghi sổ. [Chính sách tín dụng và thu chi](FINANCE.md) · [Ma trận quyền](API_PERMISSION_MATRIX.md)
@@ -11,7 +17,7 @@ Mở **Công nợ & thanh toán → Lịch sử đối tác**, chọn **Công ty
 ## Chạy bản thử trên máy này
 
 ~~~powershell
-$env:MINIERP_TEST_CONNECTION = 'Server=lpc:localhost;Database=MiniErp_Test_M3_Preview_20261127;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
+$env:MINIERP_TEST_CONNECTION = 'Server=lpc:localhost;Database=MiniErp_Test_V3_Browser_20261127;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
 ./scripts/start-dev.ps1 -TestDatabase
 ~~~
 
@@ -25,6 +31,7 @@ Chạy lần lượt `./scripts/setup.ps1`, `./scripts/migrate-db.ps1`, `./scrip
 
 ## Những luồng đã nối
 
+- Mở **Hướng dẫn vai trò** từ thanh điều hướng hoặc **Hồ sơ cá nhân**. Bảy vai trò có các bước thao tác, nơi bàn giao và cách xử lý tình huống. Lối tắt dựa trên quyền của tài khoản đang đăng nhập. Kiểm tra cả bảy tài khoản trên Chrome, vai trò kho trên Firefox và kế toán trên WebKit. Ảnh máy tính và điện thoại lưu tại `.work/role-guide-qa`.
 - Mua hàng, duyệt, nhận một phần, trả hàng và ghi nợ nhà cung cấp. Bán hàng, giữ hàng khi duyệt, giao một phần, huỷ phần còn lại, phải thu và hoàn tiền theo số tiền đã thực thu.
 - Từ đơn có thể theo đến phiếu kho và đối soát hóa đơn. Mỗi lần ghi sổ cập nhật kho, đơn, chi phí và hóa đơn trong một giao dịch SQL. Sửa sai qua chứng từ đảo hoặc chứng từ trả hàng.
 - Dashboard theo quyền, báo cáo tồn theo kỳ, tuổi nợ theo thời điểm, đối soát, tìm kiếm, nhật ký, nhập/xuất Excel và bản in A4. Tài chính phục vụ vận hành nội bộ.
@@ -32,6 +39,6 @@ Chạy lần lượt `./scripts/setup.ps1`, `./scripts/migrate-db.ps1`, `./scrip
 
 ## Tiếp tục phiên mới
 
-Đọc AGENTS.md, sau đó đọc [trạng thái](PROJECT_STATUS.md), [các quyết định](DECISIONS.md), [kết quả kiểm thử](TEST_REPORT.md) và [việc còn lại](NEXT_STEPS.md). Mốc 4 triển khai báo giá, bảng giá và chiết khấu. Chốt cách phân bổ số lẻ khi giao từng phần, trả hàng và đảo trước khi nối báo giá với đơn bán.
+Đọc AGENTS.md, sau đó đọc [trạng thái](PROJECT_STATUS.md), [các quyết định](DECISIONS.md), [kết quả kiểm thử](TEST_REPORT.md) và [việc còn lại](NEXT_STEPS.md). Báo giá, bảng giá và chiết khấu đã hoàn thành trong V3 B; không triển khai lại. Quy tắc phân bổ số lẻ, unit/price snapshots, FEFO và assistant quotas được ghi trong từng milestone. Tài liệu V2 bên trên là bằng chứng lịch sử, không thay thế trạng thái V3 hiện tại.
 
 [Demo từng bước](DEMO_GUIDE.md) · [Báo cáo SQL](SQL_PERFORMANCE.md) · [Bài tập và phỏng vấn](interview/README.md)

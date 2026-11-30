@@ -4,7 +4,7 @@ using MiniErp.Domain.Orders;
 namespace MiniErp.Application.Finance;
 
 public sealed record FinanceSource(int StockDocumentId, int OrderId, string OrderNumber, Guid PartnerId,
-    FinanceDirection Direction, bool IsCredit, decimal Amount, decimal CostAmount, DateTime OccurredAtUtc);
+    FinanceDirection Direction, bool IsCredit, decimal Amount, decimal CostAmount, DateTime OccurredAtUtc, int? PaymentTermsDays = null);
 public interface IFinancePosting
 {
     Task AddInvoiceAsync(FinanceSource source, CancellationToken ct);

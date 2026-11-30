@@ -13,3 +13,4 @@ frontend/dist/
 *.binlog
 .work/
 .impeccable/config.local.json
+!docs/screenshots/v3-b-quotation.pdf

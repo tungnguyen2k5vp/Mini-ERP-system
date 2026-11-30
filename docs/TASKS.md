@@ -1,9 +1,17 @@
 # Tasks
 
+- [x] V3 A bounded lookup, trusted proxy, rotation concurrency, reauthentication draft retention, structured catalog/access audit, additive migration rehearsal and order-form refactor. [Evidence and boundaries](V3_MILESTONE_A.md)
+- [x] V3 B quotation lifecycle, price lists/groups, immutable monetary/source snapshots, once-only conversion, partial delivery/return/payment/refund/reversal regression, print and mobile review. [Evidence and base-UOM limits](V3_MILESTONE_B.md)
+- [x] V3 C SKU/warehouse inventory policies, projected quantities with source links, explained PO-draft recommendations and alternate UOM conversion. [Evidence](V3_MILESTONE_C.md)
+- [x] V3 D barcode, optional lot/expiry tracking, physical FEFO and traceability without changing moving-average valuation. [Evidence](V3_MILESTONE_D.md)
+- [x] V3 E role BI, filtered source-linked reports and UI verification. [Evidence](V3_MILESTONE_E.md)
+- [x] V3 F permission-bound read-only assistant with explicit unconfigured state and provider limits. [Evidence and provider boundary](V3_MILESTONE_F.md)
+- [x] V3 G final security/performance/recovery verification and portfolio documentation. [Local evidence and unverified production boundary](V3_MILESTONE_G.md)
+
 - [x] V2 draft edits, return for revision, resubmission, controlled approval, terminal rejection, cancellation reasons and late-order queues. [Workflow matrix](BUSINESS_WORKFLOWS.md)
 - [x] Implement V2 customer exposure, controlled credit-limit edits, immutable payment/refund correction and cutoff statements. [Contracts](FINANCE.md)
 - [x] Verify migration from M2 with history, fresh installation, seed replay, SQL concurrency and three browser engines. [M3 evidence](TEST_REPORT.md)
-- [ ] M4 quotation lifecycle, accepted quotation conversion, pricing and discount snapshots. [Acceptance criteria](UPGRADE_V2_PLAN.md)
+- [x] M4 quotation lifecycle, accepted quotation conversion, pricing and discount snapshots delivered in V3 B. [Verified scope](V3_MILESTONE_B.md)
 
 ## Earlier V1 delivery evidence (through 27 November 2026)
 

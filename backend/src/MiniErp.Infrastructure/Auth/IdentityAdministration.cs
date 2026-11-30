@@ -71,7 +71,7 @@ public sealed class IdentityAdministration(ErpDbContext db, UserManager<ErpUser>
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var before = $"Role={string.Join(',', previous)}; Disabled={user.IsDisabled}";
+        var before = new { Roles = previous.Order().ToArray(), user.IsDisabled };
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         user.IsDisabled = request.IsDisabled;
         if (!request.IsDisabled)
@@ -90,8 +90,8 @@ public sealed class IdentityAdministration(ErpDbContext db, UserManager<ErpUser>
             IdentityResults.Ensure(await users.AddToRoleAsync(user, request.Role));
         }
 
-        db.AuditEntries.Add(AuditEntry.Create(actor, now, "UpdateUserAccess", "User", user.Id.ToString(),
-            before: before, after: $"Role={request.Role}; Disabled={user.IsDisabled}"));
+        db.AuditEntries.Add(AuditEntry.Change(actor, now, "UpdateUserAccess", "User", user.Id.ToString(),
+            before: before, after: new { Roles = new[] { request.Role }, user.IsDisabled }));
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return ToAccount(user, request.Role);
@@ -134,8 +134,9 @@ public sealed class IdentityAdministration(ErpDbContext db, UserManager<ErpUser>
             RoleId = role.Id, ClaimType = Permissions.ClaimType, ClaimValue = permission
         }));
         role.ConcurrencyStamp = Guid.NewGuid().ToString();
-        db.AuditEntries.Add(AuditEntry.Create(actor, clock.GetUtcNow().UtcDateTime, "UpdateRoleGrants", "Role",
-            role.Id.ToString(), before: string.Join(',', existing.Select(x => x.ClaimValue)), after: string.Join(',', next)));
+        db.AuditEntries.Add(AuditEntry.Change(actor, clock.GetUtcNow().UtcDateTime, "UpdateRoleGrants", "Role",
+            role.Id.ToString(), before: new { Permissions = existing.Select(x => x.ClaimValue).Order().ToArray() },
+            after: new { Permissions = next.Order().ToArray() }));
         await db.SaveChangesAsync(ct);
         return ToRole(role, next);
     }

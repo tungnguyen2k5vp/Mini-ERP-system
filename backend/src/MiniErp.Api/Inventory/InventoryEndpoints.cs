@@ -5,6 +5,8 @@ using MiniErp.Application.Inventory;
 using MiniErp.Domain;
 using MiniErp.Domain.Inventory;
 using MiniErp.Infrastructure.Inventory;
+using MiniErp.Infrastructure.Catalog;
+using MiniErp.Application.Catalog;
 
 namespace MiniErp.Api.Inventory;
 
@@ -12,6 +14,13 @@ internal static class InventoryEndpoints
 {
     public static void MapInventory(this RouteGroupBuilder api)
     {
+        api.MapGet("/inventory/product-search", async (string? search, Guid? categoryId, Guid? includedId, int? page, int? pageSize, CatalogService catalog, CancellationToken ct) =>
+        {
+            var (number, size) = ApiPaging.Validate(page, pageSize, search);
+            if (size > 50) throw ErpException.Invalid("invalid_paging", "Chỉ tìm tối đa 50 sản phẩm mỗi trang.");
+            return Results.Ok(await catalog.ProductChoicesAsync(search, categoryId, includedId, number, size, ct));
+        }).RequireAuthorization(Permissions.ViewInventory).AddEndpointFilter<FinancialFields>()
+            .Produces<Page<ProductChoice>>().WithName("SearchInventoryProducts");
         var inventory = api.MapGroup("/inventory").WithTags("Inventory").RequireAuthorization(Permissions.ViewInventory).AddEndpointFilter<FinancialFields>();
         inventory.MapGet("/balances", async (Guid? warehouseId, Guid? productId, string? search, bool? lowOnly, int? page, int? pageSize,
             InventoryReport report, CancellationToken ct) =>

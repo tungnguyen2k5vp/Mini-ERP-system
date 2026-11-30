@@ -1,8 +1,47 @@
 # API permissions
 
+## V3 F
+
+The assistant uses an active bearer session. Conversation list, detail, replay, request lookup, stop and feedback belong to the current account. Foreign IDs return 404. Knowledge sources and saved turn contents recheck current permissions, including on an existing token. Withdrawing any contributing grant hides the question, answer, citations, evidence table and vote. The fixed mode/date title remains visible to the owner.
+
+| Assistant evidence | Grants |
+| --- | --- |
+| Knowledge sections | Sales and approvals use `Sales.View`. Purchasing uses `Purchasing.View`. Inventory, planning and lots use `Inventory.View`. Finance uses `Finance.View`. Units and barcodes use `Catalog.View`. Reports use `Reports.View`. Account administration uses `System.Users`. |
+| Revenue, period comparison, top products | `Reports.View` + `Sales.View` + `Reports.Sensitive` |
+| Receivable aging | `Finance.View` |
+| Late purchases, open orders | `Purchasing.View` for late purchases. Open orders use `Sales.View` for sales or `Purchasing.View` for purchase orders. |
+| Inventory shortage, overstock, same-SKU warehouse comparison | `Inventory.View` |
+| Inventory movements, slow-moving stock, stock reconciliation | `Inventory.View` + `Reports.View` |
+
+The same grants apply with the provider disabled. Financial evidence is selected by the server before it can enter a response or provider request. [Assistant HTTP contract](API_DOCUMENTATION.md)
+
+## V3 E
+
+BI reports, sources and workbooks require `Reports.View` and the section grant (`Sales.View`, `Purchasing.View`, or `Inventory.View`). Sales book values follow sales visibility. Recognized sales revenue, COGS and profit require `Reports.Sensitive`. Purchasing book and recognized purchase values require `Reports.Sensitive`. Cash and payable balances use `Finance.View`. Historical payable evidence follows the same grant and supplier scope. Warehouse carrying values require `Reports.Sensitive`. Sales COGS and turnover also require `Sales.View`. Restricted metrics, columns and source amounts are removed before export. The operational warehouse workspace requires `Inventory.View` + `Inventory.Post` and returns inventory measures only.
+
+## V3 D
+
+Barcode registry GET requires `Catalog.View` or `Catalog.Update`; PUT requires `Catalog.Update`. Scan accepts only the grants for its declared module context. Lot balances/trace need `Inventory.View`; tracking status needs `Inventory.View` or `Inventory.Post`; activation needs both `Catalog.Update` and `Inventory.Post`. Existing stock/fulfillment permissions protect allocations and posting. Standalone lookup/lot responses contain no prices or costs. [D contracts](V3_MILESTONE_D.md).
+
+## V3 C
+
+Planning reads, options and order-source facts require `Inventory.View`. Policy save also requires `Inventory.Plan`. Creating proposed draft POs additionally requires `Purchasing.Create`. Planning payloads omit purchase prices and totals. Planning audit values require `Inventory.View` alongside `System.Audit`.
+
+Alternate-unit reads accept any of `Catalog.View`, `Catalog.Update`, `Inventory.View`, `Sales.View`, `Sales.Create`, `Purchasing.View`, `Purchasing.Create`, or `Pricing.Manage`. Changing a mapping requires `Catalog.Update`. The choices carry unit names and factors. [C rules and tests](V3_MILESTONE_C.md)
+
+## V3 B
+
+Quotation list/detail require `Sales.View`; create/edit/preview/submit/mark-sent/accept require `Sales.Create`; approve/reject/request-revision require `Sales.Approve`; cancel requires `Sales.Cancel`; conversion/copy require both Sales.Create and Sales.View. Preview using an existing quotation also requires Sales.View. Approval keeps `Orders.SelfApprove`/`Orders.ApproveAboveLimit` gates. `Pricing.OverridePrice` controls new manual changes and `Pricing.ApproveDiscount` plus a reason controls effective explicit discounts above 10%.
+
+Price-list reads and group metadata require Sales.View **or** Pricing.Manage. Every pricing/group/membership write and membership detail require Pricing.Manage. Resolve requires Sales.View **or** Sales.Create. Sales-kind order metadata/lookup additionally support Pricing.Manage, without purchase-price disclosure. New grants are independently assignable, admin-only by default. Audit still requires System.Audit; quotation values need Sales.View, price-list values need Sales.View/Pricing.Manage, member IDs need Pricing.Manage. [Rules and actual tests](V3_MILESTONE_B.md).
+
+V3 `/orders/product-search?kind=1|2` requires the corresponding View/Create grant; inventory lookup requires Inventory.View. Purchase prices retain FinancialFields projection. `/audit` requires System.Audit; catalog Before/After also requires Catalog.View, purchasePrice requires CatalogPrices grants, creditLimit requires Finance.View/Sales.Approve/Finance.ChangeCreditLimit, and source links require source View. [Contracts](API_DOCUMENTATION.md) · [Checks](V3_MILESTONE_A.md)
+
 ## Routes
 
 Routes below share the `/api/v1` prefix. For order routes, `Kind` means the permission prefix `Purchasing` or `Sales`. The server resolves the kind from the stored order for routes with an ID.
+
+ID routes return `404 order_missing` for an absent order or an order outside the caller’s module access. When the order is visible and the action grant is missing, the response is 403. Explicit action grants continue to authorize their matching action for custom roles with limited read access.
 
 | Method and resource | Access |
 | --- | --- |
@@ -36,9 +75,9 @@ Field projection reuses the commercial and valuation grants. Endpoint access and
 | Product workbook import | `Catalog.View` + `Catalog.Create` | Price entry is authorized by catalog creation. Import validation is unchanged. |
 | Inventory balances | `Inventory.View` | `AverageCost` requires `Reports.Sensitive`. Quantities, thresholds and availability remain visible. |
 | Inventory movement history | `Inventory.View` | `UnitCost` requires `Reports.Sensitive`. Signed quantities remain visible. |
-| Stock document read/create/edit/post/cancel/reverse responses | `Inventory.View`; writes also `Inventory.Post` | Line `UnitCost` requires `Reports.Sensitive` in responses. Posting remains available to warehouse staff. Creation retains explicit receipt-cost input. On edit, explicit costs require Reports.Sensitive; omitted/null retained-product costs are preserved and new restricted receipt products use their own server purchase-price snapshot. |
+| Stock document read/create/edit/post/cancel/reverse responses | `Inventory.View`; writes also `Inventory.Post` | Line `UnitCost` and `EnteredUnitCost` require `Reports.Sensitive` in responses. Creation retains explicit receipt-cost input. On edit, explicit costs require `Reports.Sensitive`; omitted/null retained-product costs are preserved and new restricted receipt products use their own server purchase-price snapshot. |
 | Inventory product options | `Inventory.View` | Catalog purchase-price rule. A hidden suggestion remains null. On receipt creation the existing cost-entry rule applies; on restricted receipt edits the server supplies new-product cost. |
-| Purchase order list/detail/print and mutation responses | Existing kind-specific endpoint grants | `Total`, line `UnitPrice` and fulfillment `Amount` require `Reports.Sensitive`, `Purchasing.Create` or `Purchasing.Approve`. Plain `Purchasing.View` permits logistics quantities and status, including warehouse fulfillment. |
+| Purchase order list/detail/print and mutation responses | Existing kind-specific endpoint grants | `Total`, line `UnitPrice`/`EnteredUnitPrice`, commercial amounts and fulfillment `Amount` require `Reports.Sensitive`, `Purchasing.Create` or `Purchasing.Approve`. Plain `Purchasing.View` permits logistics quantities and status. |
 | Order product options | Kind-specific View or Create grant | Purchase-price suggestions require `Reports.Sensitive`, `Purchasing.Create` or `Purchasing.Approve`. |
 | Sales order list/detail/print | `Sales.View` (creation retains `Sales.Create`) | Contract sale prices, totals and fulfillment amounts remain visible. Warehouse staff already hold `Sales.View`; this correction does not revoke that commercial read grant. |
 | Finance invoices | `Finance.View` | Settlement and invoice amounts remain available. `CostAmount` requires `Reports.Sensitive`. |

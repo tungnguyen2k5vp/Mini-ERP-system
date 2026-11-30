@@ -51,6 +51,11 @@ services:
       Auth__SigningKey: ${ERP_SIGNING_KEY:?Set ERP_SIGNING_KEY}
       Auth__PublicOrigin: ${ERP_PUBLIC_ORIGIN:-http://localhost:5186}
       Orders__ApprovalThresholdVnd: ${ERP_APPROVAL_THRESHOLD_VND:-}
+      ReverseProxy__KnownProxies__0: ${ERP_PROXY_IP:-10.236.86.2}
+    networks:
+      default: {}
+      edge:
+        ipv4_address: ${ERP_API_IP:-10.236.86.3}
     depends_on:
       provision:
         condition: service_completed_successfully
@@ -67,6 +72,9 @@ services:
       dockerfile: Dockerfile.web
     ports:
       - 127.0.0.1:${ERP_WEB_PORT:-5186}:8080
+    networks:
+      edge:
+        ipv4_address: ${ERP_PROXY_IP:-10.236.86.2}
     depends_on:
       api:
         condition: service_healthy
@@ -79,3 +87,8 @@ services:
     cap_drop: [ALL]
 volumes:
   sql-data:
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: ${ERP_EDGE_SUBNET:-10.236.86.0/28}

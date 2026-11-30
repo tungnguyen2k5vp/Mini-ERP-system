@@ -6,6 +6,7 @@ using MiniErp.Domain;
 using MiniErp.Domain.Catalog;
 using MiniErp.Domain.Inventory;
 using MiniErp.Infrastructure.Persistence;
+using MiniErp.Infrastructure.Catalog;
 
 namespace MiniErp.Infrastructure.Inventory;
 
@@ -33,9 +34,12 @@ public sealed class StockService(ErpDbContext db, TimeProvider clock)
             x.Note,
             x.DestinationId,
             Lines = x.Lines.OrderBy(l => l.Sku).Select(l =>
-                new StockLineResponse(l.ProductId, l.Sku, l.ProductName, l.Quantity, l.UnitCost)).ToArray()
+                new StockLineResponse(l.ProductId, l.Sku, l.ProductName, l.Quantity, l.UnitCost, l.UnitId, l.BaseUnitId,
+                    l.UnitName, l.UnitFactor, l.EnteredQuantity, l.EnteredUnitCost, null)).ToArray()
         }).SingleAsync(ct);
-        var result = new StockDocumentResponse(row, detail.Note, detail.DestinationId, detail.Lines,
+        var lots = await new LotService(db, clock).DocumentLotsAsync(id, row.Status is StockStatus.Posted or StockStatus.Reversed, ct);
+        var result = new StockDocumentResponse(row, detail.Note, detail.DestinationId,
+            detail.Lines.Select(l => l with { Lots = lots.GetValueOrDefault(l.ProductId) }).ToArray(),
             await db.DocumentHistoryAsync("StockDocument", id, ct));
         if (transaction is not null) await transaction.CommitAsync(ct);
         return result;
@@ -56,8 +60,11 @@ public sealed class StockService(ErpDbContext db, TimeProvider clock)
             return await DetailAsync(previous.Id, ct);
         }
 
+        await new BarcodeService(db, new ProductUnitService(db, clock), clock).RequireStockScansAsync(input.Lines, ct);
         var productIds = input.Lines.Select(x => x.ProductId).ToArray();
         var (products, _) = await ActiveRecordsAsync(input.WarehouseId, input.DestinationId, productIds, ct);
+        var units = input.Lines.Any(l => l.UnitId is not null) ? await new ProductUnitService(db, clock)
+            .ResolveManyAsync(input.Lines.Select(l => (l.ProductId, l.UnitId)).ToArray(), ct) : [];
         var countVersions = input.Kind == StockKind.Count
             ? await db.StockBalances.Where(x => x.WarehouseId == input.WarehouseId && productIds.Contains(x.ProductId))
                 .ToDictionaryAsync(x => x.ProductId, x => x.Version, ct)
@@ -70,19 +77,25 @@ public sealed class StockService(ErpDbContext db, TimeProvider clock)
             DestinationId = input.DestinationId,
             Note = note,
             CreatedAtUtc = clock.GetUtcNow().UtcDateTime,
-            Lines = input.Lines.Select(line => new StockLine
+            Lines = input.Lines.Select(line =>
             {
+                var unit = units.SingleOrDefault(u => u.ProductId == line.ProductId);
+                return new StockLine {
                 ProductId = line.ProductId,
-                Quantity = line.Quantity,
-                UnitCost = line.UnitCost,
+                Quantity = line.UnitId is null ? line.Quantity : UnitConversion.BaseQuantity(line.Quantity, unit!.Factor),
+                UnitCost = line.UnitId is not null && line.UnitCost is { } enteredCost ? UnitConversion.BasePrice(enteredCost, unit!.Factor) : line.UnitCost,
+                UnitId = line.UnitId, BaseUnitId = unit?.BaseUnitId, UnitName = line.UnitId is null ? null : unit?.UnitName,
+                UnitFactor = line.UnitId is null ? null : unit?.Factor, EnteredQuantity = line.UnitId is null ? null : line.Quantity,
+                EnteredUnitCost = line.UnitId is null ? null : line.UnitCost,
                 Sku = products[line.ProductId].Sku,
                 ProductName = products[line.ProductId].Name,
-                CountVersion = countVersions.GetValueOrDefault(line.ProductId)
+                CountVersion = countVersions.GetValueOrDefault(line.ProductId) };
             }).ToList()
         };
         doc.FreezeCreatePayload(Fingerprint(input));
         db.StockDocuments.Add(doc);
         await db.SaveChangesAsync(ct);
+        await new LotService(db, clock).SaveDraftAsync(doc, input.Lines.ToDictionary(x => x.ProductId, x => x.Lots), ct);
         Audit(doc, actor, "CreateStockDocument");
         await db.SaveChangesAsync(ct);
         var detail = await DetailAsync(doc.Id, ct);
@@ -90,7 +103,8 @@ public sealed class StockService(ErpDbContext db, TimeProvider clock)
         return detail;
     }
 
-    public async Task<StockDocumentResponse> PostAsync(int id, RequestActor actor, CancellationToken ct, bool linked = false, byte[]? version = null)
+    public async Task<StockDocumentResponse> PostAsync(int id, RequestActor actor, CancellationToken ct, bool linked = false,
+        byte[]? version = null, int? returnOrderId = null)
     {
         await using var transaction = linked ? null : await db.BeginDocumentWriteAsync(ct);
         var doc = await LoadAsync(id, ct);
@@ -132,11 +146,14 @@ public sealed class StockService(ErpDbContext db, TimeProvider clock)
                 StockKind.Count => line.Quantity - source.OnHand,
                 _ => line.Quantity
             };
+            var destination = doc.DestinationId is { } destinationId ? Balance(destinationId, line.ProductId, balances) : null;
+            if (await new LotService(db, clock).PostLineAsync(doc, line, source, destination, delta, stamp, ct, returnOrderId))
+                db.Entry(source).Property(x => x.OnHand).IsModified = true;
             var defaultCost = source.OnHand > 0 ? source.AverageCost : products[line.ProductId].PurchasePrice;
             var cost = Apply(doc, source, delta, line.UnitCost ?? defaultCost, stamp);
-            if (doc.DestinationId is { } dest)
+            if (doc.DestinationId is not null)
             {
-                Apply(doc, Balance(dest, line.ProductId, balances), line.Quantity, cost, stamp);
+                Apply(doc, destination!, line.Quantity, cost, stamp);
             }
         }
 
@@ -161,14 +178,34 @@ public sealed class StockService(ErpDbContext db, TimeProvider clock)
             throw ErpException.Invalid("invalid_document", "Chọn từ 1 đến 50 dòng sản phẩm.");
         if (!canSetCost && input.Lines.Any(x => x.UnitCost is not null))
             throw ErpException.Forbidden("financial_fields_forbidden", "Bạn không có quyền sửa giá vốn.");
+        await new BarcodeService(db, new ProductUnitService(db, clock), clock).RequireStockScansAsync(input.Lines, ct);
         var ids = input.Lines.Select(x => x.ProductId).ToArray();
         var (products, _) = await ActiveRecordsAsync(input.WarehouseId, input.DestinationId, ids, ct);
-        var lines = input.Lines.Select(x => x with
+        var lines = input.Lines;
+        if (canSetCost && doc.Kind == StockKind.Receipt && lines.Any(l => l.UnitCost is null && !doc.Lines.Any(old => old.ProductId == l.ProductId && old.UnitCost is not null)))
+            throw ErpException.Invalid("unit_cost_required", "Nhập giá vốn cho từng dòng hàng nhập mới.");
+        var validations = lines.Select(x => x with { UnitCost = x.UnitCost ?? (doc.Kind == StockKind.Receipt ? 0m : null) }).ToArray();
+        Validate(new StockDocumentInput(doc.RequestId, doc.Kind, input.WarehouseId, input.DestinationId, input.Note, validations));
+        var priorLines = doc.Lines.ToDictionary(l => l.ProductId);
+        bool Retained(StockLineInput line) => line.Barcode is null && priorLines.TryGetValue(line.ProductId, out var old) && old.UnitId == line.UnitId &&
+            (old.EnteredQuantity ?? old.Quantity) == line.Quantity;
+        var changed = lines.Where(l => l.UnitId is not null && !Retained(l)).ToArray();
+        var selections = changed.Length == 0 ? [] : await new ProductUnitService(db, clock).ResolveManyAsync(changed.Select(l => (l.ProductId, l.UnitId)).ToArray(), ct);
+        var editedLines = lines.Select(x =>
         {
-            UnitCost = x.UnitCost ?? doc.Lines.FirstOrDefault(l => l.ProductId == x.ProductId)?.UnitCost
-                ?? (doc.Kind == StockKind.Receipt && !canSetCost ? products[x.ProductId].PurchasePrice : null)
+            var old = priorLines.GetValueOrDefault(x.ProductId);
+            var unit = Retained(x) && x.UnitId is not null ? new UnitSelection(x.ProductId, old!.BaseUnitId!.Value, old.UnitId!.Value, old.UnitName!, old.UnitFactor!.Value)
+                : selections.SingleOrDefault(s => s.ProductId == x.ProductId);
+            var factor = unit?.Factor ?? 1;
+            var cost = x.UnitCost is { } entered ? UnitConversion.BasePrice(entered, factor) : old?.UnitCost
+                ?? (doc.Kind == StockKind.Receipt && !canSetCost ? products[x.ProductId].PurchasePrice : null);
+            return new StockLine { ProductId = x.ProductId, Quantity = UnitConversion.BaseQuantity(x.Quantity, factor), UnitCost = cost,
+                Sku = products[x.ProductId].Sku, ProductName = products[x.ProductId].Name,
+                UnitId = x.UnitId, BaseUnitId = unit?.BaseUnitId, UnitName = unit?.UnitName, UnitFactor = unit?.Factor,
+                EnteredQuantity = unit is null ? null : x.Quantity,
+                EnteredUnitCost = unit is null ? null : x.UnitCost ?? (old?.UnitId == unit.UnitId && old.UnitFactor == factor ? old.EnteredUnitCost : null)
+                    ?? (cost is { } c ? UnitConversion.EnteredPrice(c, factor) : null) };
         }).ToArray();
-        Validate(new StockDocumentInput(doc.RequestId, doc.Kind, input.WarehouseId, input.DestinationId, input.Note, lines));
         var counts = doc.Kind == StockKind.Count
             ? await db.StockBalances.Where(x => x.WarehouseId == input.WarehouseId && ids.Contains(x.ProductId))
                 .ToDictionaryAsync(x => x.ProductId, x => x.Version, ct) : [];
@@ -176,16 +213,16 @@ public sealed class StockService(ErpDbContext db, TimeProvider clock)
         doc.Edit(input.WarehouseId, input.DestinationId, CatalogRules.OptionalText(input.Note));
         db.Entry(doc).Property(x => x.IsEdited).IsModified = true;
         // Delete first inside the transaction: retained SKUs share the composite key.
+        await new LotService(db, clock).DeleteDraftAsync(doc.Id, ct);
         db.Set<StockLine>().RemoveRange(doc.Lines);
         await db.SaveChangesAsync(ct);
         doc.Lines.Clear();
-        doc.Lines.AddRange(lines.Select(x => new StockLine
-        {
-            ProductId = x.ProductId, Quantity = x.Quantity, UnitCost = x.UnitCost,
-            Sku = products[x.ProductId].Sku, ProductName = products[x.ProductId].Name,
-            CountVersion = counts.GetValueOrDefault(x.ProductId)
-        }));
+        doc.Lines.AddRange(editedLines.Select(x => new StockLine { ProductId = x.ProductId, Quantity = x.Quantity, UnitCost = x.UnitCost,
+            Sku = x.Sku, ProductName = x.ProductName, UnitId = x.UnitId, BaseUnitId = x.BaseUnitId, UnitName = x.UnitName,
+            UnitFactor = x.UnitFactor, EnteredQuantity = x.EnteredQuantity, EnteredUnitCost = x.EnteredUnitCost, CountVersion = counts.GetValueOrDefault(x.ProductId) }));
         Audit(doc, actor, "EditStockDocument", Convert.ToBase64String(input.Version));
+        await db.SaveChangesAsync(ct);
+        await new LotService(db, clock).SaveDraftAsync(doc, input.Lines.ToDictionary(x => x.ProductId, x => x.Lots), ct);
         await db.SaveChangesAsync(ct);
         var detail = await DetailAsync(id, ct);
         await transaction.CommitAsync(ct);
@@ -226,13 +263,21 @@ public sealed class StockService(ErpDbContext db, TimeProvider clock)
 
     private static string Fingerprint(StockDocument doc) => Fingerprint(new StockDocumentInput(doc.RequestId,
         doc.Kind, doc.WarehouseId, doc.DestinationId, doc.Note,
-        doc.Lines.Select(x => new StockLineInput(x.ProductId, x.Quantity, x.UnitCost)).ToArray()));
+        doc.Lines.Select(x => new StockLineInput(x.ProductId, x.EnteredQuantity ?? x.Quantity, x.EnteredUnitCost ?? x.UnitCost, x.UnitId)).ToArray()));
 
     private static string Fingerprint(StockDocumentInput input) => DocumentFingerprint.Compute(new
     {
         input.Kind, input.WarehouseId, input.DestinationId, Note = CatalogRules.OptionalText(input.Note),
-        Lines = input.Lines.OrderBy(x => x.ProductId).Select(x => new { x.ProductId, x.Quantity, x.UnitCost }).ToArray()
+        Lines = input.Lines.OrderBy(x => x.ProductId).Select(LineFingerprint).ToArray()
     });
+
+    private static object LineFingerprint(StockLineInput line)
+    {
+        if (LotService.Normalize(line.Lots) is null && line.Barcode is null)
+            return line.UnitId is null ? new { line.ProductId, line.Quantity, line.UnitCost } :
+                new { line.ProductId, line.Quantity, line.UnitCost, line.UnitId };
+        return new { line.ProductId, line.Quantity, line.UnitCost, line.UnitId, Lots = LotService.Normalize(line.Lots), line.Barcode };
+    }
 
     public async Task<StockDocumentResponse> ReverseAsync(int id, RequestActor actor, CancellationToken ct, bool linked = false)
     {
@@ -248,8 +293,8 @@ public sealed class StockService(ErpDbContext db, TimeProvider clock)
         }
         original.MarkReversed();
         var prior = await db.StockMovements.AsNoTracking().Where(x => x.DocumentId == id).ToArrayAsync(ct);
-        var warehouseIds = prior.Select(x => x.WarehouseId).Distinct().ToArray();
-        var productIds = prior.Select(x => x.ProductId).Distinct().ToArray();
+        var warehouseIds = original.DestinationId is { } dest ? new[] { original.WarehouseId, dest } : new[] { original.WarehouseId };
+        var productIds = original.Lines.Select(x => x.ProductId).ToArray();
 
         // Read balances before checking the ledger. A concurrent write after either read invalidates the balance rowversion.
         var balances = await LoadBalancesAsync(warehouseIds, productIds, ct);
@@ -279,10 +324,14 @@ public sealed class StockService(ErpDbContext db, TimeProvider clock)
                 ProductName = x.ProductName,
                 Quantity = x.Quantity,
                 UnitCost = x.UnitCost
+                ,UnitId = x.UnitId, BaseUnitId = x.BaseUnitId, UnitName = x.UnitName, UnitFactor = x.UnitFactor,
+                EnteredQuantity = x.EnteredQuantity, EnteredUnitCost = x.EnteredUnitCost
             }).ToList()
         };
         reversal.Post(stamp);
         db.StockDocuments.Add(reversal);
+        await db.SaveChangesAsync(ct);
+        await new LotService(db, clock).ReverseAsync(original, reversal, balances, stamp, ct);
         foreach (var entry in prior)
         {
             var balance = balances[(entry.WarehouseId, entry.ProductId)];
@@ -327,7 +376,7 @@ public sealed class StockService(ErpDbContext db, TimeProvider clock)
         Guid[] warehouseIds = destination is { } other ? [origin, other] : [origin];
         var warehouseCount = await db.Lookups.CountAsync(x => x.Kind == LookupKind.Warehouse &&
             x.IsActive && warehouseIds.Contains(x.Id), ct);
-        var products = await db.Products.AsNoTracking().Where(x => productIds.Contains(x.Id) && x.IsActive)
+        var products = await db.Products.FromSqlRaw("SELECT * FROM catalog.Products WITH(HOLDLOCK)").AsNoTracking().Where(x => productIds.Contains(x.Id) && x.IsActive)
             .ToDictionaryAsync(x => x.Id, ct);
         if (warehouseCount != warehouseIds.Length || products.Count != productIds.Length)
         {
@@ -336,10 +385,15 @@ public sealed class StockService(ErpDbContext db, TimeProvider clock)
         return (products, warehouseIds);
     }
 
-    private Task<Dictionary<(Guid Warehouse, Guid Product), StockBalance>> LoadBalancesAsync(
-        Guid[] warehouses, Guid[] products, CancellationToken ct) =>
-        db.StockBalances.Where(x => warehouses.Contains(x.WarehouseId) && products.Contains(x.ProductId))
+    private async Task<Dictionary<(Guid Warehouse, Guid Product), StockBalance>> LoadBalancesAsync(
+        Guid[] warehouses, Guid[] products, CancellationToken ct)
+    {
+        foreach (var warehouse in warehouses.Order())
+            foreach (var product in products.Order())
+                await db.Database.ExecuteSqlInterpolatedAsync($"SELECT ProductId FROM inventory.Balances WITH (UPDLOCK,HOLDLOCK) WHERE WarehouseId={warehouse} AND ProductId={product}", ct);
+        return await db.StockBalances.Where(x => warehouses.Contains(x.WarehouseId) && products.Contains(x.ProductId))
             .ToDictionaryAsync(x => (x.WarehouseId, x.ProductId), ct);
+    }
 
     private StockBalance Balance(Guid warehouse, Guid product, Dictionary<(Guid, Guid), StockBalance> balances)
     {
@@ -421,7 +475,7 @@ public sealed class StockService(ErpDbContext db, TimeProvider clock)
         }
     }
 
-    private static string DocumentNumber(StockKind kind, int id)
+    internal static string DocumentNumber(StockKind kind, int id)
     {
         var prefix = kind switch
         {

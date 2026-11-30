@@ -1,5 +1,7 @@
 # Business workspaces
 
+V3 adds `/phan-tich` for filtered sales, purchasing and warehouse BI, source drill-down, KPI definitions, saved filters scoped to the signed-in account and XLSX of the applied scope. Unapplied filter edits do not change exports. `/lo-hang` and per-lot trace show actual source events. Barcode registry and optional tracking live in product detail; stock forms accept keyboard scans and base-quantity lot allocations. Dashboard task links and administration counters follow permissions. Warehouse Staff has a dedicated operational workspace without gaining report or finance grants. [D evidence](V3_MILESTONE_D.md) · [E checkpoint](V3_MILESTONE_E.md).
+
 The order, finance and reporting screens extend the established pine navigation, Be Vietnam Pro typography, white panels and warm neutral workspace.
 
 ## Layout and interaction

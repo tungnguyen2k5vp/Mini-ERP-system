@@ -1,0 +1,19 @@
+# Deliberate one-shot operation using a separate protected environment and DB principal.
+name: minierp-migration
+services:
+  migrate:
+    image: ${ERP_API_IMAGE:?Set ERP_API_IMAGE to the reviewed API image digest}
+    user: '1654:1654'
+    command: [--migrate]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Erp: >-
+        Server=${ERP_SQL_SERVER:?Set ERP_SQL_SERVER to the certificate DNS name};Database=${ERP_SQL_DATABASE:?Set ERP_SQL_DATABASE};User Id=${ERP_SQL_MIGRATION_USER:?Set ERP_SQL_MIGRATION_USER};Password="${ERP_SQL_MIGRATION_PASSWORD:?Set ERP_SQL_MIGRATION_PASSWORD}";Encrypt=True;TrustServerCertificate=False;Persist Security Info=False
+      Auth__SigningKey: ${ERP_MIGRATION_SIGNING_KEY:?Set an independent temporary migration signing key}
+      Auth__PublicOrigin: ${ERP_PUBLIC_ORIGIN:?Set the canonical HTTPS origin}
+      Assistant__Enabled: 'false'
+    read_only: true
+    tmpfs: ['/tmp:size=64m,mode=1777']
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    restart: 'no'

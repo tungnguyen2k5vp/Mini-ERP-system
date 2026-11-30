@@ -122,3 +122,52 @@ sequenceDiagram
 Reject and return-for-revision require an approver grant and a reason. Returned orders require a real edit before resubmission; rejection is terminal. Cancellation requires its grant and a reason, preserving existing fulfillment and invoices. Exact latest transition retries match action, original version, actor and reason. History provides event metadata rather than prior draft contents.
 
 Stock edits use the same version boundary with immutable kind. Count edits require explicit recount confirmation. Hidden retained-product costs are preserved; new restricted receipt products use server-owned purchase-price snapshots. Create retries serialize on request ID and compare the original normalized payload hash.
+
+## Accepted quotation to sales draft
+
+~~~mermaid
+sequenceDiagram
+    participant U as Sales operator
+    participant Q as QuotationService
+    participant O as OrderService
+    participant D as SQL Server
+    U->>Q: Convert accepted quotation with rowversion
+    Q->>D: Lock quotation and check linked order
+    alt Linked order already exists
+        Q-->>U: Return existing sales draft or its current state
+    else First conversion
+        Q->>Q: Check version, accepted state and base-unit compatibility
+        Q->>O: Create draft in the same transaction
+        Q->>D: Copy pricing, discounts, units and terms; link source and audit
+        D-->>Q: Commit one order under unique source quotation key
+        Q-->>U: Linked sales draft
+    end
+    Note over U,O: Sales approval and credit checks happen later in the order workflow.
+~~~
+
+## Assistant evidence and optional explanation
+
+~~~mermaid
+sequenceDiagram
+    participant U as Signed-in operator
+    participant A as Assistant API
+    participant R as Typed read services
+    participant D as SQL Server
+    participant P as Optional provider
+    U->>A: Ask with mode, allowed intent, filters and request ID
+    A->>A: Check owner and current grants
+    A->>R: Read only permitted facts and fixed guide sections
+    R-->>A: Evidence, cutoff and source IDs
+    alt Disabled or unconfigured
+        A->>D: Store evidence and availability outcome
+        A-->>U: Typed evidence with provider status
+    else Configured and sufficient evidence
+        A->>D: Reserve quota and budget under application lock
+        A->>P: Send bounded evidence after transaction commit
+        P-->>A: Explanation and cited IDs
+        A->>D: Validate citations and finish only if still running
+        A-->>U: Recheck grants and return permitted result
+    end
+~~~
+
+The sequence describes the API. The local preview disables the question form and still shows permitted guides and history. Integration tests exercised the provider path with simulated HTTP responses. [Assistant safeguards](../V3_MILESTONE_F.md)

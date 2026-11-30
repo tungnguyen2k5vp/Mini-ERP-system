@@ -1,5 +1,87 @@
 # API
 
+## V3 assistant
+
+All routes use `/api/v1/assistant` and an active bearer session. Responses use `Cache-Control: no-store`. [Assistant design and verification](V3_MILESTONE_F.md) · [Permissions](API_PERMISSION_MATRIX.md)
+
+| Route | Contract |
+| --- | --- |
+| `GET /status` | `{enabled,configured,modes}` lists `knowledge`, `business`, and `inventory`. The provider defaults to disabled. |
+| `GET /knowledge`, `GET /knowledge/{docId}/{sectionId}` | List the permitted curated sections or read one by its registered ID. `GET /sources/{sourceId}` accepts the same registered ID in `docId.sectionId` form. Live report sources link to their existing permission-checked screens. |
+| `GET /conversations`, `POST /conversations` | Page the current account’s conversations or create one with `{mode}`. Creation returns 201 and a fixed mode/date title. |
+| `GET /conversations/{id}` | `{conversation,turns}` includes a newest-first turn page. Both list routes use `page` and `pageSize` up to 100. |
+| `POST /conversations/{id}/turns` | `{requestId,question,intent?,from?,to?,warehouseId?,productId?,partnerId?}` accepts questions 2–1,000 characters long after trimming. The same normalized input and request ID replay the turn. A different input with that ID returns `409 assistant_request_conflict`. |
+| `GET /conversations/{id}/turns/{turnId}`, `GET /conversations/{id}/requests/{requestId}` | Retrieve the current turn state by persisted turn ID or recover it using the client request ID. |
+| `POST /conversations/{id}/turns/{turnId}/stop` | Bodyless stop of a pending or running turn. Repeating it returns the saved state. |
+| `PUT /conversations/{id}/turns/{turnId}/feedback` | `{vote: 1|-1|null}` for a completed visible answer. Null clears the vote. |
+
+Knowledge accepts a registered `workflow.<section>` or searches permitted sections. Business accepts `revenue`, `revenue-comparison`, `top-products`, `aging`, `late-purchases`, and `open-orders`. Inventory accepts `shortages`, `overstock`, `warehouse-comparison`, `movements`, `slow-stock`, and `reconciliation`. Unsupported intents or filter combinations return 400. Dates use Vietnam calendar days. Omit filters unrelated to the selected intent.
+
+Turn statuses are `pending`, `running`, `completed`, `stopped`, `failed`, and `unknown`. `provider_disabled` and `insufficient_evidence` can return permitted evidence without an AI answer. Running turns block a second request in the same conversation with `409 assistant_active`. Quota rejection is `429 assistant_quota`. Confirm a lost response through the request-ID read. An expired or stopped dispatch retains its recorded state and will not be sent again by replay.
+
+Evidence carries a title, period, cutoff, assumptions, typed values, and source IDs. Provider explanations are plain text and cite the server’s source IDs. Missing or foreign conversations/turns return 404. If a source grant is withdrawn, a saved turn has `hidden: true` and its question, evidence, answer, citations and vote are null.
+
+## V3 BI
+
+`GET /reports/bi/{sales|purchasing|warehouse}`, `/sources`, `/workbook` share `from`, `to`, `warehouseId`, `partnerId`, `productId`, `categoryId`, `group`, `grain`, `search`. Sources also accept group `key`; ordinary pages use `page/pageSize`, maximum 100. Exports include every filtered group up to 5,000 rows; greater scope returns `bi_export_limit`. Report metadata supplies definitions, current assumptions and `asOfUtc`. Sales groups: time/customer/product/category/responsible; time grains day/month/quarter/year. Purchasing supplier and warehouse position are fixed groups. [KPI rules and evidence](V3_MILESTONE_E.md).
+
+`GET /reports/workspace` is a separate operational warehouse dashboard for Inventory.View + Inventory.Post. It does not grant access to Reports.View routes or return sales, finance or administration metrics from other grants.
+
+## V3 warehouse
+
+Stock/fulfillment lines accept optional `lots: [{lotCode,quantity,manufactureDate?,expiryDate?}]`, always in base quantities. Stock inputs also accept `barcode` to revalidate a scanned product/unit/factor while saving. Omitted fields retain the old contract. [Rules, ceilings and verification](V3_MILESTONE_D.md).
+
+| D route (under /api/v1) | Contract |
+| --- | --- |
+| `GET /products/{productId}/barcodes` | Registered codes and frozen unit factors; no prices. |
+| `PUT /products/{productId}/barcodes` | `{code,unitId,isActive,version?}`; registration or versioned status change. Codes cannot be reassigned. |
+| `POST /barcodes/scan` | `{code,context}`; catalog/inventory/purchase/sales. Exact match; rejects retired products/units/codes and stale package factors. |
+| `GET /inventory/lot-tracking/{productId}` | Optional tracking status. |
+| `PUT /inventory/lot-tracking/{productId}` | Bodyless, idempotent one-way activation after zero-position/open-document checks. |
+| `GET /inventory/lots` | `lotId`, `warehouseId`, `productId`, `search`, `expiryState`, `untilDate`, `positiveOnly`, `page`, `pageSize`; coherent live balances and Vietnam expiry date. |
+| `GET /inventory/lots/{lotId}/movements` | Paged signed movements, optional warehouse filter, source documents; no valuation. |
+
+## V3 planning and unit conversion
+
+| Route | Contract |
+| --- | --- |
+| `GET /inventory/planning`, `GET /inventory/planning/options` | Paged positions filtered by warehouse, product, category, supplier, search and shortage state. Options contain inventory-facing names and active status. `untilDate` is an inclusive horizon up to 365 days from the Vietnam business date. |
+| `GET /inventory/planning/{warehouseId}/{productId}` | One position, policy and paged source orders. Confirmed receipts and proposal coverage are separate. |
+| `PUT /inventory/planning/{warehouseId}/{productId}/policy` | Base-quantity thresholds, lead days, minimum order and purchase multiple, preferred supplier, active status and rowversion for updates. |
+| `POST /inventory/planning/purchase-drafts` | Request ID, horizon, and up to 50 selected keys with expected policy version and recommendation quantity. Revalidates and creates draft POs atomically. Response includes the saved order IDs and numbers. |
+| `GET /products/{id}/units`, `PUT /products/{id}/units/{unitId}` | Read base/alternate choices or save `{factor,isActive,version}` for one alternate mapping. Existing mappings require their version. |
+
+Order, stock and quotation inputs accept the optional selected unit. Inventory stores base quantities and preserves selected quantities, factors and applicable price snapshots. [Planning and conversion rules](V3_MILESTONE_C.md)
+
+## V3 quotations and pricing
+
+All routes below use `/api/v1`. [Business rules, transitions, snapshots and limits](V3_MILESTONE_B.md).
+
+| Route | Contract |
+| --- | --- |
+| `GET /quotations?search=&page=1&pageSize=20`, `GET /quotations/{id}` | Paged list; detail includes monetary/product/unit/price-source snapshots and attributed history. |
+| `POST /quotations`, `PUT /quotations/{id}` | RequestId, customer/warehouse, IssueDate/ValidUntil, delivery/payment/commercial terms, line/document discounts. PUT requires Version. Line UnitPrice null/omitted means automatic; explicit different price needs override. RefreshPrice explicitly refreshes a retained line. |
+| `POST /quotations/preview` | Lines/discounts, CustomerId, IssueDate, optional QuotationId/Version. Returns `{totals,lines}` with applied/reference prices, unit, source and PricingToken. Save may send ExpectedUnitPrice/ExpectedUnitId/ExpectedPricingToken; mismatch returns `409 pricing_changed`. |
+| `POST /quotations/{id}/{submit,approve,reject,request-revision,mark-sent,accept,cancel,convert}` | Version/Reason. Conversion returns the linked draft OrderDetail, including on exact retry or a competing conversion. |
+| `POST /quotations/{id}/copy` | RequestId/Version; creates a new draft at current automatic prices, same operation retries return that draft. |
+| `GET /pricing/price-lists?search=&page=1&pageSize=20`, `GET /pricing/price-lists/{id:guid}` | Paged headers; detail `{priceList,rows}`. Rows have ProductId/UnitId/MinimumQuantity/UnitPrice. |
+| `POST /pricing/price-lists`, `PUT /pricing/price-lists/{id:guid}` | RequestId, Code/Name/IsActive, ValidFrom/ValidUntil, Priority, optional CustomerId or CustomerGroupId, up to 20 rows; PUT includes Version. |
+| `GET /pricing/groups?search=&includedId=&page=1&pageSize=20` | Paged metadata without membership; includedId provides a bounded exact lookup including inactive groups. |
+| `GET /pricing/groups/{id:guid}`, `POST /pricing/groups`, `PUT /pricing/groups/{id:guid}` | Management-only detail/write: Code/Name/IsActive, up to 30 CustomerIds, RequestId and current Version on PUT. |
+| `POST /pricing/resolve` | CustomerId, Date, 1–50 distinct `{productId,quantity}` lines; returns applicable reference price/unit/source, never purchase price. |
+
+SQL rowversions serialize as Base64 strings. Create request IDs are stable per normalized input; conflicting reuse returns 409. Stale edits return `409 stale_version`; failed writes leave old rows/audit unchanged. No hard-delete route exists. Sales-kind options/product search also allow `Pricing.Manage`; existing purchase-price projection is retained.
+
+## V3 lookup and audit additions
+
+- `GET /api/v1/orders/product-search?kind=1|2&search=&page=1&pageSize=25&categoryId=&includedId=`: uses the corresponding order View/Create grant. Exact SKU precedes prefix/name search; active results by default, optional single inactive selection by ID. Returns `Page<ProductChoice>` with unit name and permission-projected purchase price.
+- `GET /api/v1/inventory/product-search`: the same bounded contract under Inventory.View. Procurement/catalog entry grants govern purchase-price visibility, preserving the existing policy.
+- Search accepts up to 120 characters and 50 rows per page, defaulting to page 1 with 25 rows. The separate barcode endpoint accepts exact scans for a declared context.
+- `GET /api/v1/orders/options?includeProducts=false&kind=1|2` preserves the original response shape with an empty Products array and skips that query. The browser list and editor use this form. The original default and `/inventory/product-options` remain compatibility endpoints; full order options emit `Deprecation: true`. Migrate external clients before removing these array contracts in a future API version.
+- `GET /api/v1/audit` adds optional `actor` (display-name substring) and `entity` filters. Rows add Before/After JSON, ChangedFields JSON array, Reason, RequestId and permission-checked SourceHref. System.Audit is required; it does not bypass financial or catalog permissions. Historic rows with no structured field data remain readable as event metadata.
+
+Audit RequestId is the HTTP TraceIdentifier; document retry IDs remain on their original entities. Migration `20261127153550_StructuredAudit` adds nullable metadata and widens text columns without rewriting history.
+
 ## V2 milestone 1
 
 | Read | Contract |

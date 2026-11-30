@@ -1,3 +1,4 @@
+import { selectProduct } from './product'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { login } from './session'
@@ -19,10 +20,7 @@ test('post a transfer, see both ledger rows, and reverse it', async ({ page }) =
   await expect(page.getByLabel('Loại phiếu', { exact: true })).toHaveValue('3')
   await page.getByLabel('Kho nguồn').selectOption({ label: 'Kho Hà Nội' })
   await page.getByLabel('Kho đích').selectOption({ label: 'Kho Hồ Chí Minh' })
-  const product = page.getByLabel('Sản phẩm 1', { exact: true })
-  const value = await product.getByRole('option', { name: /^VP-01-02/ }).getAttribute('value')
-  expect(value).toBeTruthy()
-  await product.selectOption(value!)
+  await selectProduct(page, 'VP-01-02')
   await page.getByLabel('Số lượng', { exact: true }).fill('3')
   await page.getByRole('button', { name: 'Lưu phiếu nháp' }).click()
   const heading = page.getByRole('heading', { name: /^CK-/ })

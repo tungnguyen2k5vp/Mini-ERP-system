@@ -16,6 +16,9 @@ internal static class OperationsEndpoints
         api.MapGet("/reports/dashboard", async (DateOnly? from,DateOnly? to,HttpContext http,IIdentityService identity,OperationsReport report,CancellationToken ct) =>
             Results.Ok(await report.DashboardAsync(from,to,await Grants(http,identity,ct),ct)))
             .RequireAuthorization(Permissions.ViewReports).Produces<DashboardResponse>();
+        api.MapGet("/reports/workspace", async (DateOnly? from,DateOnly? to,HttpContext http,IIdentityService identity,OperationsReport report,CancellationToken ct) =>
+            Results.Ok(await report.DashboardAsync(from,to,await Grants(http,identity,ct),ct,workspace:true)))
+            .RequireAuthorization(Permissions.ViewInventory,Permissions.PostInventory).Produces<DashboardResponse>();
         api.MapGet("/reports/stock",async(DateOnly? from,DateOnly? to,Guid? warehouseId,string? filter,int? page,int? pageSize,OperationsReport report,CancellationToken ct)=>
         {
             var(number,size)=ApiPaging.Validate(page,pageSize);
@@ -28,10 +31,12 @@ internal static class OperationsEndpoints
         }).RequireAuthorization(Permissions.ViewReports,Permissions.ViewInventory).Produces<Page<StockReconciliationRow>>();
         api.MapGet("/search",async(string? q,HttpContext http,IIdentityService identity,OperationsReport report,CancellationToken ct)=>
             Results.Ok(await report.SearchAsync(q,await Grants(http,identity,ct),ct))).RequireAuthorization().Produces<SearchHit[]>();
-        api.MapGet("/audit",async(DateOnly? from,DateOnly? to,string? search,int? page,int? pageSize,OperationsReport report,CancellationToken ct)=>
+        api.MapGet("/audit",async(DateOnly? from,DateOnly? to,string? search,string? actor,string? entity,int? page,int? pageSize,HttpContext http,IIdentityService identity,OperationsReport report,CancellationToken ct)=>
         {
             var(number,size)=ApiPaging.Validate(page,pageSize,search);
-            return Results.Ok(await report.AuditAsync(from,to,search,number,size,ct));
+            if (actor?.Length > 100 || entity?.Length > 70) throw ErpException.Invalid("invalid_audit_filter","Bộ lọc nhật ký quá dài.");
+            var grants = await Grants(http,identity,ct);
+            return Results.Ok(await report.AuditAsync(from,to,search,number,size,ct,grants,actor,entity,FinancialFields.CatalogPrices(grants.ToArray())));
         }).RequireAuthorization(Permissions.ViewAudit).Produces<Page<AuditRow>>();
         api.MapGet("/catalog/products/workbook",async(HttpContext http,IIdentityService identity,ProductWorkbook workbook,CancellationToken ct)=>
             Results.File(await workbook.ExportAsync(ct,FinancialFields.CatalogPrices((await Grants(http,identity,ct)).ToArray())),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","MiniErp-products.xlsx"))

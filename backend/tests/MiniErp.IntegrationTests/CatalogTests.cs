@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MiniErp.Application;
@@ -51,12 +52,13 @@ public sealed class CatalogTests(ErpFixture fixture)
         var events = await db.AuditEntries.AsNoTracking().Where(x => x.Entity == "Customer" && x.EntityId == original.Id.ToString() &&
             (x.Action == "SetInitialCreditLimit" || x.Action == "ChangeCreditLimit")).OrderBy(x => x.Id).ToArrayAsync();
         Assert.Equal(3, events.Length);
-        Assert.Null(events[0].Before); Assert.Equal("1000", events[0].After);
-        Assert.Equal("1000", events[1].Before); Assert.Equal("2000", events[1].After);
-        Assert.Equal("2000", events[2].Before); Assert.Equal("0", events[2].After);
+        static decimal Limit(string? data) => JsonDocument.Parse(data!).RootElement.GetProperty("creditLimit").GetDecimal();
+        Assert.Null(events[0].Before); Assert.Equal(1000, Limit(events[0].After));
+        Assert.Equal(1000, Limit(events[1].Before)); Assert.Equal(2000, Limit(events[1].After));
+        Assert.Equal(2000, Limit(events[2].Before)); Assert.Equal(0, Limit(events[2].After));
         Assert.NotNull(events[0].UserId); Assert.NotEqual(events[0].UserId, events[1].UserId);
         Assert.Contains(await db.AuditEntries.Where(x => x.EntityId == zero.Id.ToString()).ToArrayAsync(),
-            x => x.Action == "SetInitialCreditLimit" && x.Before == null && x.After == "0");
+            x => x.Action == "SetInitialCreditLimit" && x.Before == null && Limit(x.After) == 0);
     }
 
     [SqlServerFact]

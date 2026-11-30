@@ -1,3 +1,4 @@
+import { selectProduct } from './product'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
@@ -25,10 +26,7 @@ async function createOrder(page: Page, kind: 'mua' | 'ban', quantity: number) {
   await partner.selectOption(customerId ?? { index: 1 })
   const partnerId = await partner.inputValue()
   await page.getByLabel('Kho thực hiện').selectOption({ label: 'Kho Hà Nội' })
-  const product = page.getByLabel('Sản phẩm 1', { exact: true })
-  const productId = await product.getByRole('option', { name: /^VP-01-02/ }).getAttribute('value')
-  expect(productId).toBeTruthy()
-  await product.selectOption(productId!)
+  await selectProduct(page, 'VP-01-02')
   await page.getByLabel('Số lượng', { exact: true }).fill(String(quantity))
   await page.getByLabel('Đơn giá (VND)', { exact: true }).fill('30000')
   await page.getByRole('button', { name: 'Lưu đơn nháp' }).click()
@@ -119,7 +117,7 @@ test('lost order creation response retries the same request without creating a d
   await page.goto('/mua-hang/moi')
   await page.getByLabel('Nhà cung cấp', { exact: true }).selectOption({ index: 1 })
   await page.getByLabel('Kho thực hiện').selectOption({ index: 1 })
-  await page.getByLabel('Sản phẩm 1', { exact: true }).selectOption({ index: 1 })
+  await selectProduct(page)
   const ids: string[] = []
   let createdId = 0
   await page.route('**/api/v1/orders', async (route) => {

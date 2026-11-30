@@ -1,4 +1,4 @@
-import { Boxes, Building2, ChevronRight, ClipboardList, CreditCard, FileText, History, LogOut, Menu, Package, Ruler,
+import { BookOpen, Boxes, Building2, ChevronRight, ClipboardList, CreditCard, FileText, History, LogOut, Menu, Package, Ruler,
   ShieldCheck, Tags, UserRound, UsersRound, Warehouse, X, LayoutDashboard, ShoppingCart, Truck, ChartNoAxesCombined, Search } from 'lucide-react'
 import { Suspense, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
@@ -11,14 +11,21 @@ import { NotificationMenu } from '../components/notifications'
 
 const navigation = [
   { group: 'Điều hành', items: [
-    { name: 'Tổng quan', path: '/tong-quan', icon: LayoutDashboard, permission: 'Reports.View' },
+    { name: 'Tổng quan', path: '/tong-quan', icon: LayoutDashboard, permission: 'Reports.View|Inventory.View&Inventory.Post' },
+    { name: 'Hướng dẫn vai trò', path: '/huong-dan', icon: BookOpen, permission: '' },
+    { name: 'Trợ lý ERP', path: '/tro-ly', icon: BookOpen, permission: '' },
     { name: 'Đơn mua hàng', path: '/mua-hang', icon: ShoppingCart, permission: 'Purchasing.View' },
     { name: 'Đơn bán hàng', path: '/ban-hang', icon: Truck, permission: 'Sales.View' },
+    { name: 'Báo giá', path: '/bao-gia', icon: FileText, permission: 'Sales.View' },
+    { name: 'Bảng giá', path: '/bang-gia', icon: Tags, permission: 'Sales.View|Pricing.Manage' },
     { name: 'Công nợ & thanh toán', path: '/tai-chinh', icon: CreditCard, permission: 'Finance.View' },
     { name: 'Báo cáo tồn kho', path: '/bao-cao', icon: ChartNoAxesCombined, permission: 'Reports.View&Inventory.View' },
+    { name: 'Phân tích quản trị', path: '/phan-tich', icon: ChartNoAxesCombined, permission: 'Reports.View&Sales.View|Reports.View&Purchasing.View|Reports.View&Inventory.View' },
   ] },
   { group: 'Kho vận', items: [
+    { name: 'Hoạch định tồn kho', path: '/hoach-dinh-ton-kho', icon: ClipboardList, permission: 'Inventory.View' },
     { name: 'Tồn kho', path: '/ton-kho', icon: Boxes, permission: 'Inventory.View' },
+    { name: 'Lô hàng', path: '/lo-hang', icon: Package, permission: 'Inventory.View' },
     { name: 'Chứng từ kho', path: '/ton-kho/chung-tu', icon: FileText, permission: 'Inventory.View' },
     { name: 'Biến động kho', path: '/ton-kho/lich-su', icon: History, permission: 'Inventory.View' },
   ] },
@@ -105,7 +112,7 @@ export function AppShell({ profile }: { profile: Profile }) {
 function Navigation({ profile, onNavigate }: { profile: Profile; onNavigate?: () => void }) {
   return <nav className="side-nav" aria-label="Điều hướng chính">
     {navigation.map(section => {
-      const items = section.items.filter(item => !item.permission || item.permission.split('&').every(grant => profile.permissions.includes(grant)))
+      const items = section.items.filter(item => !item.permission || item.permission.split('|').some(option => option.split('&').every(grant => profile.permissions.includes(grant))))
       return items.length > 0 && <div className="side-group" key={section.group}>
         <p>{section.group}</p>
         {items.map(item => <NavLink key={item.path} to={item.path} onClick={onNavigate} end={item.path === '/ton-kho'}>

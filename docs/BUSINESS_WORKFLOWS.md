@@ -1,6 +1,26 @@
 # Business workflows
 
-## V3 · Tín dụng, sao kê và sửa phiếu thu chi
+## V3 · Báo giá, quy cách và hoạch định
+
+Lập báo giá với khách hàng, kho, ngày phát hành và hạn hiệu lực. Với SKU, đơn vị và số lượng đã chọn, hệ thống xét giá riêng, giá nhóm rồi giá chung. Trong cùng phạm vi, xét mức ưu tiên, ngưỡng số lượng, ngày bắt đầu và mã. Khi cần nhập giá khác giá tham chiếu, dùng quyền `Pricing.OverridePrice`. Báo giá giữ giá, nguồn, hệ số quy đổi và chiết khấu đã lưu. Chiết khấu trên ngưỡng cần quyền bổ sung và lý do duyệt. [Quy tắc giá và báo giá](V3_MILESTONE_B.md)
+
+Gửi duyệt, duyệt, ghi nhận đã gửi, ghi nhận khách chấp nhận rồi tạo đơn bán. Cùng một báo giá chỉ sinh một đơn bán nháp. Đơn nguồn giữ giá trị và điều kiện đã chốt. Duyệt đơn sau đó mới kiểm tra hạn mức và giữ hàng. Tính tiền từng lần giao theo chênh lệch giá trị lũy kế để giao hết khớp đúng tổng đã thỏa thuận. [Trình tự chuyển đơn](diagrams/SEQUENCE_DIAGRAMS.md)
+
+Chọn đơn vị nhập theo quy cách tại **Sản phẩm → Quy cách & đơn vị**. Stock ledger dùng số lượng cơ sở và chứng từ giữ cả lượng nhập cùng hệ số đã chốt. Tại **Hoạch định tồn kho**, lọc SKU/kho và kiểm tra chính sách, đơn mua đang về và nhu cầu bán chưa giữ. Hệ thống giữ riêng lượng mua đã có kế hoạch, áp số lượng đặt tối thiểu và bội số khi có chính sách. Bước tạo PO nháp kiểm tra lại đề xuất trong giao dịch; người có quyền vẫn gửi và duyệt PO theo quy trình mua. [Quy tắc và ca kiểm thử](V3_MILESTONE_C.md)
+
+## V3 · Mã vạch và truy vết lô
+
+Đăng ký mã trên trang sản phẩm và chọn quy cách. Mã phân biệt hoa/thường, giữ số 0 đầu và gắn với hệ số đã đăng ký. Quét kiểu bàn phím hoặc nhập mã, nhấn Enter trong phiếu nhập, xuất hoặc kiểm kê. Quét lặp cùng SKU và quy cách cộng một đơn vị nhập. Nếu mã đã ngừng dùng hoặc quy cách thay đổi, máy chủ từ chối và yêu cầu kiểm tra lại. [Đăng ký và sử dụng mã](V3_MILESTONE_D.md)
+
+Bật quản lý lô khi SKU ở mọi kho có tồn và giữ hàng bằng 0, không có đơn mở hoặc phiếu nháp. Nhập mã lô, hạn dùng và số lượng cơ sở. Xuất, chuyển chọn lô còn hạn hết sớm theo FEFO; sổ kho và hóa đơn vẫn dùng giá vốn bình quân theo SKU/kho. Trả hàng theo đúng lô nguồn, kiểm kê từng lô, và đảo theo đúng dấu của biến động lô gốc. [Truy vết lô và các bước kiểm tra](V3_MILESTONE_D.md)
+
+## V3 · Phân tích và trợ lý
+
+Trong **Phân tích quản trị**, áp dụng kỳ và bộ lọc rồi mở nguồn của từng dòng. Doanh thu theo hóa đơn hoặc phiếu giảm đã ghi nhận, thực thu theo sự kiện thanh toán, còn giá trị đơn theo ngày lập. Dùng cùng bộ lọc khi tải Excel. Chỉ số tài chính và liên kết đến hóa đơn phụ thuộc quyền nguồn. [Định nghĩa và bộ lọc BI](V3_MILESTONE_E.md)
+
+Trong **Trợ lý ERP**, mở tài liệu hướng dẫn hoặc xem lịch sử theo quyền. Khi dịch vụ AI được cấu hình, chọn chủ đề kinh doanh hoặc kho để nhận bảng số liệu có kỳ, thời điểm và liên kết nguồn khi phù hợp. Hệ thống kiểm tra lại quyền khi mở lịch sử hoặc nguồn. Bản xem trước đang tắt dịch vụ AI. [Giới hạn và kiểm thử trợ lý](V3_MILESTONE_F.md)
+
+## Tín dụng, sao kê và sửa phiếu thu chi
 
 Trước khi duyệt đơn bán, xem **Tín dụng hiện tại**: công nợ thuần dương theo từng đơn cộng cam kết đã duyệt nhưng chưa giao. Giao hàng chuyển cam kết sang công nợ hóa đơn, không cộng hai lần. Hạn mức 0 là không giới hạn; dự kiến bằng hạn mức vẫn hợp lệ. Vượt hạn mức dương cần quyền `Sales.OverrideCreditLimit`, lý do và các quyền duyệt hiện hành.
 

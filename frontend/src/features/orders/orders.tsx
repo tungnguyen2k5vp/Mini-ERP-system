@@ -1,23 +1,23 @@
 import { CreditExposurePanel, useCreditExposure } from '../finance/credit-exposure'
-import { ConflictNotice, DocumentTimeline } from '../../components/document-workflow'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { Plus, Printer, Search, Trash2 } from 'lucide-react'
+import { DocumentTimeline } from '../../components/document-workflow'
+import { useMutation, useQueries, useQuery } from '@tanstack/react-query'
+import { Plus, Printer, Search } from 'lucide-react'
 import type { SortingState } from '@tanstack/react-table'
-import { useRef, useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import {
   Link,
   Navigate,
-  useBeforeUnload,
-  useNavigate,
   useParams,
   useSearchParams,
 } from 'react-router'
 import { DataTable } from '../../components/data-table'
 import { ErrorNotice, Loading } from '../../components/feedback'
+import { UnitQuantity } from '../../components/product-unit-select'
 import { Button } from '../../components/ui/button'
 import { api, json, type Page, type Profile } from '../../lib/api'
 import { queryClient } from '../../lib/query'
 import { useDebouncedValue } from '../../lib/use-debounced-value'
+import { LotEditor, lotInputsMatch, lotTrackingQuery, type LotDraft, type LotMode } from '../lots/lot-editor'
 
 import { calendarDate, date, money } from '../../lib/format'
 type Order = {
@@ -36,16 +36,29 @@ type Order = {
   version: string
 }
 type Line = {
+  netAmount?: number | null
+  lineDiscount?: number | null
+  documentDiscount?: number | null
   productId: string
   sku: string
   productName: string
   quantity: number
   unitPrice: number | null
+  selectedUnitId?: string | null
+  baseUnitId?: string | null
+  unitName?: string | null
+  baseUnitName?: string | null
+  unitFactor?: number | null
+  enteredQuantity?: number | null
+  enteredUnitPrice?: number | null
   fulfilledQuantity: number
   returnedQuantity: number
   reservedQuantity: number
 }
-type Detail = {
+export type Detail = {
+  sourceQuotationId?: number | null
+  paymentTermsDays?: number | null
+  deliveryAddress?: string | null
   canApprove?: boolean
   history?: { action: string; atUtc: string; actorId: string; actorName: string; reason: string | null }[]
   order: Order
@@ -61,25 +74,10 @@ type Detail = {
   }[]
 }
 const statuses = ['', 'Nháp', 'Chờ duyệt', 'Đã duyệt', 'Thực hiện một phần', 'Hoàn thành', 'Đã hủy', 'Từ chối', 'Yêu cầu sửa']
-const base = (kind: number) => (kind === 1 ? '/mua-hang' : '/ban-hang')
+import { orderBase as base, useOrderOptions } from './order-options'
+import { OrderForm } from './order-form'
+export { OrderForm } from './order-form'
 const prefix = (kind: number) => (kind === 1 ? 'Purchasing' : 'Sales')
-function useOrderOptions(kind: number) {
-  return useQuery({
-    queryKey: ['orders', 'options', kind],
-    queryFn: ({ signal }) =>
-      api<{
-        partners: { id: string; name: string; isActive: boolean }[]
-        warehouses: { id: string; name: string }[]
-        products: {
-          id: string
-          sku: string
-          name: string
-          purchasePrice: number | null
-          salePrice: number
-        }[]
-      }>('/orders/options?kind=' + kind, { signal }),
-  })
-}
 export function OrderBadge({ status }: { status: number }) {
   return (
     <span
@@ -249,220 +247,6 @@ export function OrdersPage({ kind, profile }: { kind: number; profile: Profile }
   )
 }
 
-export function OrderForm({ kind, initial, onSaved, onReload }: { kind: number; initial?: Detail; onSaved?: () => void; onReload?: () => void }) {
-  const navigate = useNavigate()
-  const request = useRef({ id: crypto.randomUUID(), signature: '' })
-  const [dirty, setDirty] = useState(false)
-  useBeforeUnload((e) => {
-    if (dirty) {
-      e.preventDefault()
-      e.returnValue = true
-    }
-  })
-  const [lines, setLines] = useState(initial?.lines.map(l => ({ productId: l.productId, quantity: l.quantity, unitPrice: l.unitPrice ?? 0 })) ?? [{ productId: '', quantity: 1, unitPrice: 0 }])
-  const options = useOrderOptions(kind)
-  const partners = { ...options, data: options.data?.partners }
-  const warehouses = { ...options, data: options.data?.warehouses }
-  const products = { ...options, data: options.data?.products }
-  const save = useMutation({
-    mutationFn: (value: object) => api<Detail>(initial ? '/orders/' + initial.order.id : '/orders', json(initial ? 'PUT' : 'POST', value)),
-    onSuccess: (result) => {
-      setDirty(false)
-      onSaved?.()
-      void queryClient.invalidateQueries({ queryKey: ['orders'] })
-      void navigate(base(kind) + '/' + result.order.id)
-    },
-  })
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const form = new FormData(e.currentTarget)
-    const body = {
-      partnerId: form.get('partnerId'),
-      warehouseId: form.get('warehouseId'),
-      note: form.get('note'),
-      expectedDate: form.get('expectedDate') || null,
-      lines,
-    }
-    const signature = JSON.stringify(body)
-    if (request.current.signature !== signature)
-      request.current = { id: crypto.randomUUID(), signature }
-    save.mutate(initial ? { ...body, version: initial.order.version } : { ...body, kind, requestId: request.current.id })
-  }
-  return (
-    <>
-      <Link className="back-link" to={base(kind)}>
-        Quay lại danh sách
-      </Link>
-      <header className="page-heading">
-        <div>
-          <h1>{initial ? 'Sửa đơn' : 'Lập đơn'} {kind === 1 ? 'mua' : 'bán'} hàng</h1>
-          <p className="page-description">Đơn nháp chưa tác động đến tồn kho hoặc công nợ.</p>
-        </div>
-      </header>
-      <ErrorNotice error={partners.error ?? warehouses.error ?? products.error} />
-      {partners.isPending || warehouses.isPending || products.isPending ? (
-        <Loading />
-      ) : (
-        <form className="panel" onChange={() => setDirty(true)} onSubmit={submit}>
-          <fieldset className="form-stack" disabled={save.isPending}>
-            <div className="form-grid">
-              <div className="field">
-                <label htmlFor="order-partner">{kind === 1 ? 'Nhà cung cấp' : 'Khách hàng'}</label>
-                <select id="order-partner" name="partnerId" defaultValue={initial?.order.partnerId} required>
-                  <option value="">Chọn đối tác</option>
-                  {partners.data
-                    ?.filter((p) => p.isActive)
-                    .map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="order-warehouse">Kho thực hiện</label>
-                <select id="order-warehouse" name="warehouseId" defaultValue={initial?.order.warehouseId} required>
-                  <option value="">Chọn kho</option>
-                  {warehouses.data?.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="order-note">Ghi chú</label>
-                <input id="order-note" name="note" maxLength={300} defaultValue={initial?.note ?? ''} />
-              </div>
-              <div className="field"><label htmlFor="order-expected">Ngày dự kiến</label><input id="order-expected" name="expectedDate" type="date" defaultValue={initial?.order.expectedDate?.slice(0, 10) ?? ''} />
-              </div>
-            </div>
-            <fieldset className="stock-lines">
-              <legend>Hàng hóa</legend>
-              {lines.map((line, i) => (
-                <div className="stock-line" key={i}>
-                  <div className="field stock-line-product">
-                    <label htmlFor={'ol-product-' + i}>Sản phẩm {i + 1}</label>
-                    <select
-                      id={'ol-product-' + i}
-                      required
-                      value={line.productId}
-                      onChange={(e) => {
-                        const p = products.data?.find((p) => p.id === e.target.value)
-                        setLines(
-                          lines.map((l, j) =>
-                            j === i
-                              ? {
-                                  ...l,
-                                  productId: e.target.value,
-                                  unitPrice:
-                                    kind === 1 ? (p?.purchasePrice ?? 0) : (p?.salePrice ?? 0),
-                                }
-                              : l,
-                          ),
-                        )
-                      }}
-                    >
-                      <option value="">Chọn sản phẩm</option>
-                      {products.data
-                        ?.filter(
-                          (p) =>
-                            p.id === line.productId || !lines.some((l) => l.productId === p.id),
-                        )
-                        .map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.sku} · {p.name}
-                          </option>
-                        ))}
-                    </select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor={'ol-qty-' + i}>Số lượng</label>
-                    <input
-                      id={'ol-qty-' + i}
-                      type="number"
-                      min="0.0001"
-                      max="999999999"
-                      step="0.0001"
-                      required
-                      value={Number.isFinite(line.quantity) ? line.quantity : ''}
-                      onChange={(e) =>
-                        setLines(
-                          lines.map((l, j) =>
-                            j === i ? { ...l, quantity: e.target.valueAsNumber } : l,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor={'ol-price-' + i}>Đơn giá (VND)</label>
-                    <input
-                      id={'ol-price-' + i}
-                      type="number"
-                      min="0"
-                      max="999999999999"
-                      step="0.0001"
-                      required
-                      value={Number.isFinite(line.unitPrice) ? line.unitPrice : ''}
-                      onChange={(e) =>
-                        setLines(
-                          lines.map((l, j) =>
-                            j === i ? { ...l, unitPrice: e.target.valueAsNumber } : l,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="icon-button"
-                    disabled={lines.length === 1}
-                    aria-label={'Xóa dòng ' + (i + 1)}
-                    onClick={() => setLines(lines.filter((_, j) => j !== i))}
-                  >
-                    <Trash2 size={17} />
-                  </Button>
-                </div>
-              ))}
-            </fieldset>
-            <div>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={lines.length >= 50}
-                onClick={() => setLines([...lines, { productId: '', quantity: 1, unitPrice: 0 }])}
-              >
-                <Plus size={17} /> Thêm dòng
-              </Button>
-            </div>
-            <div className="document-total">
-              Giá trị tạm tính{' '}
-              <strong>
-                {money(lines.reduce((n, l) => n + (l.quantity * l.unitPrice || 0), 0))} VND
-              </strong>
-            </div>
-            <ErrorNotice error={save.error} />
-            {save.error && initial && <ConflictNotice onReload={() => onReload?.()} /> }
-            <div className="form-actions">
-              <Button type="button" variant="outline" onClick={() => {
-                if (!dirty || window.confirm('Bỏ thay đổi chưa lưu?')) {
-                  if (onSaved) onSaved()
-                  else void navigate(base(kind))
-                }
-              }}>Hủy</Button>
-              <Button disabled={save.isPending}>
-                {save.isPending ? 'Đang lưu…' : 'Lưu đơn nháp'}
-              </Button>
-            </div>
-          </fieldset>
-        </form>
-      )}
-    </>
-  )
-}
-
 export function OrderDetail({ kind, profile }: { kind: number; profile: Profile }) {
   const { id } = useParams()
   return <OrderDetailContent key={id} kind={kind} profile={profile} />
@@ -476,12 +260,26 @@ function OrderDetailContent({ kind, profile }: { kind: number; profile: Profile 
   const [reasonVersion, setReasonVersion] = useState('')
   const [isReturn, setReturn] = useState(false)
   const [quantities, setQuantities] = useState<Record<string, string>>({})
+  const [lots, setLots] = useState<Record<string, LotDraft[]>>({})
   const [requestId, setRequestId] = useState(() => crypto.randomUUID())
   const [success, setSuccess] = useState('')
   const query = useQuery({
     queryKey: ['orders', 'detail', id],
     queryFn: ({ signal }) => api<Detail>('/orders/' + id, { signal }),
   })
+  const status = query.data?.order.status
+  const returning = isReturn || status === 5 || status === 6
+  const lotMode: LotMode = returning ? 'return' : kind === 1 ? 'receipt' : 'automatic'
+  const mayFulfill = profile.permissions.includes('Inventory.Post') && status !== undefined && [3, 4, 5, 6].includes(status)
+  const selected = mayFulfill ? (query.data?.lines ?? []).flatMap(line => {
+    const quantity = Number(quantities[line.productId] || 0)
+    const max = returning ? line.fulfilledQuantity - line.returnedQuantity : line.quantity - line.fulfilledQuantity
+    return quantity > 0 && quantity <= max ? [{ productId: line.productId, quantity }] : []
+  }) : []
+  const tracking = useQueries({ queries: selected.map(({ productId }) => lotTrackingQuery(productId)) })
+  const incompleteLots = selected.some(({ productId, quantity }, index) => tracking[index]?.data?.isEnabled &&
+    lotMode !== 'automatic' && !lotInputsMatch(lots[productId] ?? [], quantity, lotMode))
+  const canPost = selected.length > 0 && !incompleteLots && tracking.every(result => result.isSuccess)
   const canViewCredit = kind === 2 && (profile.permissions.includes('Sales.Approve') || (profile.permissions.includes('Finance.View') && profile.permissions.includes('Sales.View')))
   const credit = useCreditExposure('/orders/' + id + '/credit-exposure', canViewCredit)
   const action = useMutation({
@@ -490,6 +288,7 @@ function OrderDetailContent({ kind, profile }: { kind: number; profile: Profile 
     onSuccess: () => {
       setRequestId(crypto.randomUUID())
       setQuantities({})
+      setLots({})
       setSuccess('Đã cập nhật chứng từ.')
       setReasonAction('')
       setReason('')
@@ -501,7 +300,6 @@ function OrderDetailContent({ kind, profile }: { kind: number; profile: Profile 
   if (editing) return <OrderForm key={editing.order.id} kind={kind} initial={editing} onSaved={() => setEditing(null)} onReload={() => { void query.refetch().then(result => { if (result.isSuccess) setEditing(null) }) }} />
   const { order, lines, fulfillments } = query.data
   if (order.kind !== kind) return <Navigate to={base(order.kind) + '/' + id} replace />
-  const returning = isReturn || order.status === 5 || order.status === 6
   const allowed = (grant: string) => profile.permissions.includes(prefix(kind) + '.' + grant)
   const post = (path: string, body: unknown, confirm?: string) => {
     if (!confirm || window.confirm(confirm)) {
@@ -539,6 +337,8 @@ function OrderDetailContent({ kind, profile }: { kind: number; profile: Profile 
         </div>
       </header>
       <ErrorNotice error={query.error ?? action.error} />
+      {query.data.sourceQuotationId && <p className="notice">Giá và chiết khấu theo <Link className="record-link" to={'/bao-gia/' + query.data.sourceQuotationId}>báo giá QT-{String(query.data.sourceQuotationId).padStart(6, '0')}</Link>.
+        Điều khoản thanh toán: {query.data.paymentTermsDays} ngày. {query.data.deliveryAddress}</p>}
       {action.error && (
         <Button
           variant="outline"
@@ -587,7 +387,7 @@ function OrderDetailContent({ kind, profile }: { kind: number; profile: Profile 
           </div>
         </div>
         <div className="form-actions">
-          {[1, 8].includes(order.status) && allowed('Create') && <Button variant="outline" onClick={() => setEditing(query.data)}>Sửa đơn nháp</Button>}
+          {[1, 8].includes(order.status) && allowed('Create') && !query.data.sourceQuotationId && <Button variant="outline" onClick={() => setEditing(query.data)}>Sửa đơn nháp</Button>}
           {order.status === 1 && allowed('Create') && (
             <Button
               disabled={action.isPending}
@@ -652,6 +452,7 @@ function OrderDetailContent({ kind, profile }: { kind: number; profile: Profile 
                 <th>Đã trả</th>
                 <th>Đang giữ</th>
                 <th>Đơn giá (VND)</th>
+                {query.data.sourceQuotationId && <th>Sau chiết khấu (VND)</th>}
               </tr>
             </thead>
             <tbody>
@@ -667,22 +468,23 @@ function OrderDetailContent({ kind, profile }: { kind: number; profile: Profile 
                     )}
                     <div>{l.productName}</div>
                   </td>
-                  <td>{money(l.quantity)}</td>
+                  <td><UnitQuantity {...l} /></td>
                   <td>{money(l.fulfilledQuantity)}</td>
                   <td>{money(l.returnedQuantity)}</td>
                   <td>{money(l.reservedQuantity)}</td>
-                  <td className="number">{money(l.unitPrice)}</td>
+                  <td className="number">{money(l.enteredUnitPrice ?? l.unitPrice)}</td>
+                  {query.data.sourceQuotationId && <td className="number">{money(l.netAmount ?? null)}</td>}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </div>
-      {profile.permissions.includes('Inventory.Post') && [3, 4, 5, 6].includes(order.status) && (
+      {mayFulfill && (
         <section className="panel section-gap">
           <h2>{returning ? 'Trả hàng' : kind === 1 ? 'Nhận hàng' : 'Giao hàng'}</h2>
           <p className="page-description">
-            Chỉ nhập số lượng thực hiện đợt này. Ghi sổ cập nhật kho và hóa đơn nội bộ cùng giao
+            Nhập số lượng thực hiện đợt này theo đơn vị cơ sở. Ghi sổ cập nhật kho và hóa đơn nội bộ cùng giao
             dịch.
           </p>
           <label className="checkbox-row">
@@ -693,6 +495,7 @@ function OrderDetailContent({ kind, profile }: { kind: number; profile: Profile 
               onChange={(e) => {
                 setReturn(e.target.checked)
                 setQuantities({})
+                setLots({})
                 setRequestId(crypto.randomUUID())
               }}
             />{' '}
@@ -702,16 +505,12 @@ function OrderDetailContent({ kind, profile }: { kind: number; profile: Profile 
             className="form-stack"
             onSubmit={(e) => {
               e.preventDefault()
-              const selected = lines
-                .map((l) => ({
-                  productId: l.productId,
-                  quantity: Number(quantities[l.productId] || 0),
-                }))
-                .filter((l) => l.quantity > 0)
-              if (selected.length)
+              if (canPost)
                 post(
                   '/fulfill',
-                  { requestId, isReturn: returning, lines: selected },
+                  { requestId, isReturn: returning, lines: selected.map((line, index) => ({ ...line,
+                    lots: tracking[index]?.data?.isEnabled && lotMode !== 'automatic' ? lots[line.productId] : undefined,
+                  })) },
                   'Ghi sổ số lượng đã nhập?',
                 )
             }}
@@ -724,10 +523,11 @@ function OrderDetailContent({ kind, profile }: { kind: number; profile: Profile 
                     : l.quantity - l.fulfilledQuantity
                   return (
                     max > 0 && (
-                      <div className="field" key={l.productId}>
+                      <div className="form-stack min-w-0" key={l.productId}>
+                        <div className="field">
                         <label htmlFor={'fulfill-' + l.productId}>
                           {l.sku} · {l.productName}{' '}
-                          <span className="muted">(tối đa {money(max)})</span>
+                          <span className="muted">(tối đa {money(max)} {l.baseUnitName ?? (l.unitFactor === 1 ? l.unitName : null) ?? 'đơn vị cơ sở'})</span>
                         </label>
                         <input
                           id={'fulfill-' + l.productId}
@@ -742,20 +542,25 @@ function OrderDetailContent({ kind, profile }: { kind: number; profile: Profile 
                             setRequestId(crypto.randomUUID())
                           }}
                         />
+                        </div>
+                        {Number(quantities[l.productId]) > 0 && <LotEditor productId={l.productId} warehouseId={order.warehouseId}
+                          mode={lotMode} quantity={Number(quantities[l.productId])}
+                          baseUnitName={l.baseUnitName}
+                          lots={lots[l.productId] ?? []} onChange={value => {
+                            setLots(previous => ({ ...previous, [l.productId]: value }))
+                            setRequestId(crypto.randomUUID())
+                          }} />}
                       </div>
                     )
                   )
                 })}
               </div>
               <div className="form-actions">
-                <Button
-                  disabled={
-                    action.isPending || !Object.values(quantities).some((n) => Number(n) > 0)
-                  }
-                >
+                <Button disabled={action.isPending || !canPost}>
                   Ghi sổ {returning ? 'trả hàng' : kind === 1 ? 'nhận hàng' : 'giao hàng'}
                 </Button>
               </div>
+              {incompleteLots && <p className="muted text-sm" role="status">Kiểm tra mã lô, ngày và tổng số lượng lô trước khi ghi sổ.</p>}
             </fieldset>
           </form>
         </section>

@@ -30,13 +30,18 @@ public static class Permissions
     public const string ChangeCreditLimit = "Finance.ChangeCreditLimit";
     public const string ViewReports = "Reports.View";
     public const string ViewSensitiveReports = "Reports.Sensitive";
+    public const string OverrideQuotationPrice = "Pricing.OverridePrice";
+    public const string ApproveQuotationDiscount = "Pricing.ApproveDiscount";
+    public const string ManagePricing = "Pricing.Manage";
+    public const string PlanInventory = "Inventory.Plan";
 
     public static readonly IReadOnlyList<string> All =
     [
         ManageUsers, ManageRoles, ViewAudit, ViewCatalog, CreateCatalog, UpdateCatalog, ExportCatalog,
         ViewInventory, PostInventory, ViewPurchasing, CreatePurchasing, ApprovePurchasing, CancelPurchasing,
         ViewSales, CreateSales, ApproveSales, CancelSales, SelfApproveOrders, ApproveOrdersAboveLimit,
-        OverrideCreditLimit, ViewFinance, PostFinance, ReverseFinance, ChangeCreditLimit, ViewReports, ViewSensitiveReports
+        OverrideCreditLimit, ViewFinance, PostFinance, ReverseFinance, ChangeCreditLimit, ViewReports, ViewSensitiveReports,
+        OverrideQuotationPrice, ApproveQuotationDiscount, ManagePricing, PlanInventory
     ];
 
     public static readonly IReadOnlyDictionary<string, string[]> DefaultRoles = new Dictionary<string, string[]>

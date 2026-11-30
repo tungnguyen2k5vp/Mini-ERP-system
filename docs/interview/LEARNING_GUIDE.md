@@ -1,5 +1,7 @@
 # Đọc MiniErp trong 7 ngày
 
+Với V3, dùng thêm [50 câu hỏi chuyên sâu](V3_50_QUESTIONS.md). Mỗi câu có đủ bảy phần để lần theo source, giải thích quyết định và tự kiểm tra câu trả lời; các bộ câu hỏi ngắn cũ vẫn dùng để ôn nhanh.
+
 Khi học phần V2, chạy các test có tên `StockReconciliationTests`, `FinanceReconciliationTests` và `ReportingTests` trên `MiniErp_Test*`. Lần theo ba ví dụ: hai dòng giữ hàng sai trái dấu, khoản phải thu 0,01 đồng và lần giao ở ranh giới năm Việt Nam. Đối chiếu SQL với kết quả API, trạng thái React và quyền xem dữ liệu. [Quyết định kỹ thuật](../DECISIONS.md)
 
 | Ngày | Đọc và lần theo luồng | Thực hành |

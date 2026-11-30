@@ -1,8 +1,12 @@
 # Project status
 
+## V3 · 29 November 2026
+
+Milestones A–G are delivered locally through migration 13. F adds the read-only assistant with private history, permission-bound sources and strict provider limits; the real provider stays disabled/unconfigured. Its reviewed run passed 24 unit + 131 integration/application (one capacity opt-in skipped), nine browser cases and desktop/mobile review. G adds a tested order-ID security fix, history-preserving recovery/upgrade rehearsals, runtime-grant checks, zero-advisory dependency scans, local read measurements, separate production templates and portfolio updates including 50 detailed V3 interview questions. The final browser regression passed **98/98** (40 Chromium, 29 Firefox, 29 WebKit). Hardware scanner/camera/printer, real AI provider and actual production TLS/container behavior remain unverified. [G evidence and boundaries](V3_MILESTONE_G.md) · [F](V3_MILESTONE_F.md) · [E](V3_MILESTONE_E.md) · [D](V3_MILESTONE_D.md) · [C](V3_MILESTONE_C.md) · [A](V3_MILESTONE_A.md) · [B](V3_MILESTONE_B.md).
+
 V2 milestones 1–3 cover reconciliation, sales costs by line, Vietnam business-day cutoffs, versioned document edits, approval permissions, late-order alerts, customer credit and payment correction. Milestone 4 covers quotations and pricing. [V2 scope and acceptance](UPGRADE_V2_PLAN.md)
 
-Updated 2026-11-27. [Test evidence](TEST_REPORT.md) · [Handover](HANDOVER.md) · [Open checks](NEXT_STEPS.md)
+Updated 2026-11-29. [Test evidence](TEST_REPORT.md) · [Handover](HANDOVER.md) · [Open checks](NEXT_STEPS.md)
 
 | Earlier V1 milestone (evidence through 2026-11-27) | Implemented and checked |
 | --- | --- |
