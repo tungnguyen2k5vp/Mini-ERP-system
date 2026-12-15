@@ -1,5 +1,12 @@
 # Decisions
 
+## MES · 30 November 2026
+
+- Theo lệnh sản xuất → serial → trạm, giữ route cố định Assembly/Inspection/Packaging. PASS tiến một bước, FAIL giữ bước, mọi lần thử lưu riêng; serial hoàn tất không ghi thêm. Không sinh chứng từ kho/tài chính/BOM/MRP từ MES.
+- Global event UUID và SHA-256 theo actor/lệnh/payload chuẩn hóa dùng chung API/CSV; marker giờ trạm trống không đổi khi retry. Khóa UUID theo thứ tự rồi khóa lệnh; thứ tự xử lý vẫn theo file, event/state/audit cùng transaction. Hủy chỉ khi chưa có event và có lý do/version. [API](MES_API.md).
+- Report dùng thời gian server ghi nhận, kỳ Việt Nam, cutoff loại trừ; FPY cohort attempt 1 toàn lịch sử, pass theo mọi lượt và WIP dựng lại từ lịch sử tại cutoff. Giữ source time riêng. Runtime Events chỉ SELECT/INSERT, lịch sử không xóa. [Kế hoạch](MES_IMPLEMENTATION_PLAN.md).
+- Tách WCAG/overflow MES thành runner Playwright độc lập `test:mes:a11y`, đủ ba engine và hai viewport, vì Firefox Windows 159 crash khi Axe nằm trong worker chuỗi thao tác dài. Không tắt quy tắc; functional E2E giữ đầy đủ luồng và ảnh. Runner tích hợp test-all/CI. [Bằng chứng](MES_VERIFICATION.md).
+
 ## V3 reporting, assistant and release · 29 November 2026
 
 - Keep order-created cohorts, signed recognized invoices and posted cash separate. BI source/export uses the applied filters and same grants; warehouse workspace prunes nonoperational grants when Reports.View is absent. Missing historical line COGS remains unknown; whole-invoice totals may use their exact recorded cost when fully in scope. [E](V3_MILESTONE_E.md).

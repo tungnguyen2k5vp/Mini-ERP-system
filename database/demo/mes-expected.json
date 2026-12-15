@@ -1,0 +1,21 @@
+{
+  "serialCount": 10,
+  "eventCount": 25,
+  "completedSerials": 7,
+  "wipSerials": 3,
+  "wip": [
+    { "stage": 1, "waitingCount": 1, "failedCount": 0 },
+    { "stage": 2, "waitingCount": 2, "failedCount": 1 },
+    { "stage": 3, "waitingCount": 0, "failedCount": 0 }
+  ],
+  "inspection": {
+    "firstAttemptCount": 8,
+    "firstPassCount": 6,
+    "firstPassYield": 75,
+    "attemptCount": 9,
+    "passCount": 7,
+    "failCount": 2,
+    "retestCount": 1,
+    "passRate": 77.7778
+  }
+}

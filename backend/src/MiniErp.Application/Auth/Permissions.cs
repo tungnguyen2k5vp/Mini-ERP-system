@@ -34,6 +34,11 @@ public static class Permissions
     public const string ApproveQuotationDiscount = "Pricing.ApproveDiscount";
     public const string ManagePricing = "Pricing.Manage";
     public const string PlanInventory = "Inventory.Plan";
+    public const string ViewMes = "Mes.View";
+    public const string ManageMes = "Mes.Manage";
+    public const string RecordMes = "Mes.Record";
+    public const string InspectMes = "Mes.Inspect";
+    public const string ViewMesQuality = "Mes.Quality";
 
     public static readonly IReadOnlyList<string> All =
     [
@@ -41,7 +46,8 @@ public static class Permissions
         ViewInventory, PostInventory, ViewPurchasing, CreatePurchasing, ApprovePurchasing, CancelPurchasing,
         ViewSales, CreateSales, ApproveSales, CancelSales, SelfApproveOrders, ApproveOrdersAboveLimit,
         OverrideCreditLimit, ViewFinance, PostFinance, ReverseFinance, ChangeCreditLimit, ViewReports, ViewSensitiveReports,
-        OverrideQuotationPrice, ApproveQuotationDiscount, ManagePricing, PlanInventory
+        OverrideQuotationPrice, ApproveQuotationDiscount, ManagePricing, PlanInventory,
+        ViewMes, ManageMes, RecordMes, InspectMes, ViewMesQuality
     ];
 
     public static readonly IReadOnlyDictionary<string, string[]> DefaultRoles = new Dictionary<string, string[]>
@@ -55,6 +61,9 @@ public static class Permissions
         ["Warehouse Staff"] = [ViewCatalog, ViewInventory, PostInventory, ViewPurchasing, ViewSales],
         ["Accountant"] = [ViewCatalog, ExportCatalog, ViewSales, ViewPurchasing, ViewFinance, PostFinance,
             ViewReports, ViewSensitiveReports],
-        ["Viewer"] = [ViewCatalog, ViewInventory, ViewReports]
+        ["Viewer"] = [ViewCatalog, ViewInventory, ViewReports],
+        ["Production Planner"] = [ViewMes, ManageMes, ViewMesQuality],
+        ["Production Operator"] = [ViewMes, RecordMes],
+        ["Quality Inspector"] = [ViewMes, InspectMes, ViewMesQuality]
     };
 }

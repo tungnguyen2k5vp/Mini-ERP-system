@@ -1,5 +1,9 @@
 # Bàn giao MiniErp
 
+## MES · 30/11/2026
+
+MES hoàn tất local trên nhánh `feature/mes-quality`, migration 14 `MesProductionQuality`. Preview API 5168/web 5186 dùng `MiniErp_Test_V3_Browser_20261127`; lịch sử ERP cũ đã đối chiếu khớp qua upgrade. Đạt 27 unit + 143 integration (1 capacity skip), MES 9/9, WCAG/overflow 36/36; 98 ca ERP cũ có lượt đạt qua các run/rerun. Đọc [hướng dẫn](MES_GUIDE.md), [demo](MES_DEMO.md), [API](MES_API.md), [kiểm chứng và giới hạn](MES_VERIFICATION.md), [kế hoạch](MES_IMPLEMENTATION_PLAN.md). Demo `MO-000001`: 25 event, 7 hoàn tất, WIP 3, Inspection FPY 75%; seed replay không thêm event. MES không tự ghi kho/tài chính. Chưa commit/push/merge/deploy phần này.
+
 ## V3 bàn giao local · 29/11/2026
 
 Đọc [A](V3_MILESTONE_A.md), [B](V3_MILESTONE_B.md), [C](V3_MILESTONE_C.md), [D](V3_MILESTONE_D.md), [E](V3_MILESTONE_E.md), [F](V3_MILESTONE_F.md) và [G](V3_MILESTONE_G.md) trước các ghi chép V2 lịch sử bên dưới. A–G đã bàn giao local; migration mới nhất là 13 (`ReadOnlyAssistant`). Hồi quy cuối đạt 98/98 trên ba engine. G có diễn tập khôi phục/nâng cấp giữ lịch sử, đo hiệu năng, kiểm tra quyền runtime/advisories, cấu hình production riêng và tài liệu portfolio với 50 câu hỏi V3 đầy đủ. Bản local dùng `MiniErp_Test_V3_Browser_20261127` (web 5186/API 5168). Trợ lý AI đang tắt/chưa cấu hình: tài liệu và lịch sử vẫn hoạt động; provider success chỉ kiểm thử bằng fake transport có ghi rõ.

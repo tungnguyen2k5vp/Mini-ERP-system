@@ -12,7 +12,7 @@ ASP.NET Core 10, SQL Server, React, TypeScript and Vite.
 
 ## Users
 
-People at a Vietnamese small or mid-sized distributor who maintain the catalog, manage stock across warehouses, buy from suppliers, sell to customers and reconcile internal invoices and payments. Administrators manage roles and permissions.
+People at a Vietnamese small or mid-sized distributor who maintain the catalog, manage stock across warehouses, buy from suppliers, sell to customers and reconcile internal invoices and payments. Production planners release serial orders, operators record assembly and packaging, and quality inspectors record inspection and review quality. Administrators manage roles and permissions.
 
 ## Product purpose
 
@@ -29,6 +29,8 @@ Make document status and the next allowed action visible. Put quantities and amo
 Warehouse staff can compare current balances with posted movements and open reservations. Finance users can close a Vietnam business day and trace individual differences to their source document. Recorded sales costs and procurement price visibility follow the user's grants.
 
 Buyers and sales staff can revise a draft and resubmit an order returned by a reviewer. The order records the reviewer, decision, reason and expected delivery or receipt date. Distinct approval grants govern self-approval and orders reaching the configured amount.
+
+Production work starts from an order, then a serial and its next station. Keep failed and repeated attempts visible. Explain first-pass yield separately from the pass rate across all attempts, and show the cutoff for historical work in progress. A retried station event keeps its UUID until the server confirms its result.
 
 ## Accessibility & Inclusion
 

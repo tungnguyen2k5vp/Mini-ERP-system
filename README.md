@@ -4,6 +4,8 @@ A Vietnamese operations application for small distributors. It uses a .NET 10 mo
 
 Trace a purchase receipt or a sales shipment from its approved order through the stock ledger, internal invoice and cash allocation. The Vietnamese dashboard uses posted SQL Server records, including returns and corrections. V3 milestones A–G are delivered locally through migration 13; the final three-engine regression passed 98/98. Production deployment and the real AI provider remain outside verified local operation. [Tiếng Việt](README.vi.md) · [V3 milestones](docs/UPGRADE_V3_PLAN.md) · [Verification](docs/TEST_REPORT.md) · [Handover](docs/HANDOVER.md)
 
+The MES extension adds migration 14 for serial production and quality reporting. [MES verification](docs/MES_VERIFICATION.md) records its own tests and scope.
+
 ## Available workflows
 
 Sales approval checks the customer's outstanding invoices and approved unbilled orders against their credit limit. A zero limit allows unlimited credit. Overrides require a reason and a separate grant. Finance users with reversal permission can correct posted payments and refunds and see the effect in the partner statement on the day of reversal. [Finance rules](docs/FINANCE.md)
@@ -20,6 +22,7 @@ Purchase orders, sales orders and standalone stock drafts support version-checke
 | Barcodes and lots | Register a barcode against a frozen pack conversion. Use keyboard scan entry and trace lot receipts, transfers, returns and reversals. FEFO selects physical stock while valuation uses moving average. [D](docs/V3_MILESTONE_D.md) |
 | Management BI | Compare order cohorts, posted revenue, recorded cash, supplier performance and stock turnover. Drill into permitted sources and download XLSX using the applied filters. [E](docs/V3_MILESTONE_E.md) |
 | Read-only assistant | Open permitted Vietnamese guides and conversation history. The preview has the external provider disabled. Integration tests exercised typed evidence, source links and provider behavior with simulated HTTP responses. [F](docs/V3_MILESTONE_F.md) |
+| Production and quality | Create and release serial orders, record Assembly → Inspection → Packaging results, retry by UUID, import an atomic CSV and compare first-pass yield with per-attempt pass rates and historical WIP. [Guide](docs/MES_GUIDE.md) · [Demo](docs/MES_DEMO.md) |
 
 Reconciliation keeps stock and finance exceptions linked to their sources as of a Vietnam business-day cutoff. Open **Báo cáo tồn kho → Đối soát hiện tại** or **Công nợ & thanh toán → Đối soát**. [Permissions](docs/API_PERMISSION_MATRIX.md)
 

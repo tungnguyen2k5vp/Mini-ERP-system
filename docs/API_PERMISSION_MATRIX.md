@@ -1,5 +1,26 @@
 # API permissions
 
+## MES
+
+All MES routes use an active session and require `Mes.View`. The table lists additional grants for routes under `/api/v1/mes`.
+
+| Method and resource | Additional grants |
+| --- | --- |
+| GET `/options`, `/products`, `/orders`, `/orders/{id}` | Product lookup returns identity and unit fields. `/products?includeInactive=true` additionally requires `Mes.Quality`. |
+| GET `/serials/{id}`, `/events`, `/events/{id}`, `/orders/{id}/events/sample.csv` | `Mes.View` is sufficient. Event and serial lookup IDs are UUIDs. |
+| POST `/orders`, `/orders/{id}/release`, `/orders/{id}/cancel` | `Mes.Manage`. |
+| POST `/orders/{id}/events`, `/orders/{id}/events/batch`, `/orders/{id}/events/csv` | `Mes.Record` for assembly and packaging. `Mes.Inspect` for inspection. The server checks every row against current grants before committing a batch. |
+| GET `/quality` | `Mes.Quality`. |
+
+| Default role | MES grants |
+| --- | --- |
+| Production Planner | `Mes.View`, `Mes.Manage`, `Mes.Quality` |
+| Production Operator | `Mes.View`, `Mes.Record` |
+| Quality Inspector | `Mes.View`, `Mes.Inspect`, `Mes.Quality` |
+| Administrator | All five MES grants through the administrator policy. |
+
+Reading MES audit values and source links requires both `System.Audit` and `Mes.View`. The existing audit policy governs row metadata. [MES operator guide](MES_GUIDE.md)
+
 ## V3 F
 
 The assistant uses an active bearer session. Conversation list, detail, replay, request lookup, stop and feedback belong to the current account. Foreign IDs return 404. Knowledge sources and saved turn contents recheck current permissions, including on an existing token. Withdrawing any contributing grant hides the question, answer, citations, evidence table and vote. The fixed mode/date title remains visible to the owner.

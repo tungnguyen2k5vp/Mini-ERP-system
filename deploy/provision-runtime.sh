@@ -22,6 +22,9 @@ GRANT EXECUTE ON OBJECT::orders.PriceAtQuantity TO minierp_app;
 GRANT SELECT, INSERT ON SCHEMA::finance TO minierp_app;
 GRANT SELECT, INSERT ON SCHEMA::audit TO minierp_app;
 GRANT SELECT, INSERT, UPDATE ON SCHEMA::assistant TO minierp_app;
+GRANT SELECT, INSERT, UPDATE ON OBJECT::mes.ProductionOrders TO minierp_app;
+GRANT SELECT, INSERT, UPDATE ON OBJECT::mes.Serials TO minierp_app;
+GRANT SELECT, INSERT ON OBJECT::mes.Events TO minierp_app;
 GRANT SELECT, EXECUTE ON SCHEMA::reporting TO minierp_app;
 GRANT SELECT ON dbo.__EFMigrationsHistory TO minierp_app;
 GO

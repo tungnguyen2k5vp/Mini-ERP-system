@@ -14,6 +14,8 @@ try {
     if ($Browser) {
         npm.cmd --prefix frontend run test:e2e
         if ($LASTEXITCODE) { throw 'Playwright tests failed.' }
+        npm.cmd --prefix frontend run test:mes:a11y
+        if ($LASTEXITCODE) { throw 'MES accessibility tests failed.' }
     }
 } finally {
     Pop-Location

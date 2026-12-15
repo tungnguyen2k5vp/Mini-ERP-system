@@ -1,5 +1,10 @@
 # Tasks
 
+- [x] MES order-first: lệnh/serial/trạm, CSV atomic/replay, audit, permissions và quality report. [Kế hoạch](MES_IMPLEMENTATION_PLAN.md)
+- [x] Migration 14, bảo toàn lịch sử 13→14, runtime SQL, demo 10 serial và retry bằng API thật. [Kiểm chứng](MES_VERIFICATION.md)
+- [x] MES 9/9 browser cases trên ba engine, desktop/mobile render và review độc lập; phục hồi retry bị từ chối rõ ràng không khóa biểu mẫu.
+- [x] Hoàn tất 98 ca ERP cũ qua các run/rerun đã lưu và 36/36 WCAG/overflow đủ 2.0/2.1 A/AA; chốt bàn giao MES.
+
 - [x] V3 A bounded lookup, trusted proxy, rotation concurrency, reauthentication draft retention, structured catalog/access audit, additive migration rehearsal and order-form refactor. [Evidence and boundaries](V3_MILESTONE_A.md)
 - [x] V3 B quotation lifecycle, price lists/groups, immutable monetary/source snapshots, once-only conversion, partial delivery/return/payment/refund/reversal regression, print and mobile review. [Evidence and base-UOM limits](V3_MILESTONE_B.md)
 - [x] V3 C SKU/warehouse inventory policies, projected quantities with source links, explained PO-draft recommendations and alternate UOM conversion. [Evidence](V3_MILESTONE_C.md)

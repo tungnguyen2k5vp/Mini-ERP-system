@@ -43,6 +43,11 @@ const DashboardPage = lazy(() => import('../features/reports/reports').then(modu
 const ReportsPage = lazy(() => import('../features/reports/reports').then(module => ({ default: module.ReportsPage })))
 const AuditPage = lazy(() => import('../features/reports/reports').then(module => ({ default: module.AuditPage })))
 const SearchPage = lazy(() => import('../features/reports/reports').then(module => ({ default: module.SearchPage })))
+const MesOrdersPage = lazy(() => import('../features/mes/orders').then(module => ({ default: module.MesOrdersPage })))
+const MesCreateOrderPage = lazy(() => import('../features/mes/orders').then(module => ({ default: module.MesCreateOrderPage })))
+const MesOrderDetailPage = lazy(() => import('../features/mes/order-detail').then(module => ({ default: module.MesOrderDetailPage })))
+const MesTracePage = lazy(() => import('../features/mes/trace').then(module => ({ default: module.MesTracePage })))
+const MesQualityPage = lazy(() => import('../features/mes/quality').then(module => ({ default: module.MesQualityPage })))
 
 const router = createBrowserRouter([{ path: '*', element: <SessionApp /> }])
 
@@ -65,8 +70,8 @@ function SessionApp() {
   return <>
     {session ? <><div key={session.user.id} hidden={session.reauthenticate} inert={session.reauthenticate}><Routes>
       <Route element={<AppShell profile={session.user} />}>
-        <Route index element={<Navigate to={canOpenDashboard(session.user) ? '/tong-quan' : '/tai-khoan'} replace />} />
-        <Route path="dang-nhap" element={<Navigate to={canOpenDashboard(session.user) ? '/tong-quan' : '/tai-khoan'} replace />} />
+        <Route index element={<Navigate to={home(session.user)} replace />} />
+        <Route path="dang-nhap" element={<Navigate to={home(session.user)} replace />} />
         <Route path="tong-quan" element={canOpenDashboard(session.user) ? <DashboardPage profile={session.user} /> : <Navigate to="/tai-khoan" replace />} />
         <Route path="bao-cao" element={can(session.user, 'Reports.View', can(session.user, 'Inventory.View', <ReportsPage profile={session.user} />))} />
         <Route path="nhat-ky" element={can(session.user, 'System.Audit', <AuditPage />)} />
@@ -94,6 +99,11 @@ function SessionApp() {
         <Route path="ton-kho" element={can(session.user, 'Inventory.View', <InventoryPage />)} />
         <Route path="lo-hang" element={can(session.user, 'Inventory.View', <LotsPage profile={session.user} />)} />
         <Route path="lo-hang/:lotId" element={can(session.user, 'Inventory.View', <LotTracePage />)} />
+        <Route path="san-xuat" element={can(session.user, 'Mes.View', <MesOrdersPage profile={session.user} />)} />
+        <Route path="san-xuat/moi" element={can(session.user, 'Mes.View', can(session.user, 'Mes.Manage', <MesCreateOrderPage />))} />
+        <Route path="san-xuat/lenh/:id" element={can(session.user, 'Mes.View', <MesOrderDetailPage profile={session.user} />)} />
+        <Route path="san-xuat/serial/:id" element={can(session.user, 'Mes.View', <MesTracePage />)} />
+        <Route path="san-xuat/chat-luong" element={can(session.user, 'Mes.View', can(session.user, 'Mes.Quality', <MesQualityPage />))} />
         <Route path="phan-tich" element={can(session.user, 'Reports.View', <BiPage profile={session.user} />)} />
         <Route path="tro-ly" element={<AssistantPage profile={session.user} />} />
         <Route path="tro-ly/:conversationId" element={<AssistantPage profile={session.user} />} />
@@ -133,6 +143,11 @@ function can(profile: Profile, permission: string, child: ReactNode) {
 function canOpenDashboard(profile: Profile) {
   return profile.permissions.includes('Reports.View') ||
     ['Inventory.View', 'Inventory.Post'].every(grant => profile.permissions.includes(grant))
+}
+
+function home(profile: Profile) {
+  if (canOpenDashboard(profile)) return '/tong-quan'
+  return profile.permissions.includes('Mes.View') ? '/san-xuat' : '/tai-khoan'
 }
 
 function StatusPage({ code, title, detail }: { code: string; title: string; detail: string }) {

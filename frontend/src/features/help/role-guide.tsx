@@ -1,4 +1,4 @@
-import { ArrowRight, Calculator, ClipboardCheck, Eye, ShieldCheck, ShoppingCart, Truck, Warehouse, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Calculator, ClipboardCheck, Eye, Factory, ShieldCheck, ShoppingCart, Truck, Warehouse, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { Profile } from '../../lib/api'
@@ -163,6 +163,60 @@ const guides: ReadonlyMap<string, Guide> = new Map([
       { team: 'Quản lý', detail: 'Nhận số liệu và khoảng thời gian cần theo dõi.' },
     ],
     tip: { title: 'Khi một bản ghi cần cập nhật', detail: 'Gửi mã bản ghi và nội dung cần sửa cho bộ phận phụ trách. Nếu nhiệm vụ của bạn thay đổi, liên hệ quản trị viên để xem lại quyền.' },
+  }],
+  ['Production Planner', {
+    icon: ClipboardCheck,
+    summary: 'Chuẩn bị lệnh theo danh sách serial và theo dõi tiến độ đến khi đóng gói đủ.',
+    steps: [
+      { title: 'Lập và đối chiếu lệnh nháp',
+        detail: 'Chọn SKU, nhập mỗi serial trên một dòng rồi kiểm tra số lượng và mã đã chuẩn hóa trước khi lưu. Danh sách serial được cố định khi lưu nháp.',
+        shortcuts: [{ label: 'Tạo lệnh sản xuất', to: '/san-xuat/moi', grants: ['Mes.View', 'Mes.Manage'] }] },
+      { title: 'Phát hành lệnh cho trạm',
+        detail: 'Mở lệnh nháp và chọn Phát hành lệnh. Có thể hủy kèm lý do khi lệnh chưa có kết quả công đoạn.',
+        shortcuts: [{ label: 'Xem lệnh nháp', to: '/san-xuat?status=1', grants: ['Mes.View', 'Mes.Manage'] }] },
+      { title: 'Theo dõi tiến độ và chất lượng',
+        detail: 'Đối chiếu số đã đóng gói và serial chờ làm lại trên lệnh. Dùng báo cáo chất lượng khi cần kiểm tra WIP tại một ngày chốt.',
+        shortcuts: [{ label: 'Mở chất lượng sản xuất', to: '/san-xuat/chat-luong', grants: ['Mes.View', 'Mes.Quality'] }] },
+    ],
+    handoffs: [
+      { team: 'Nhân viên sản xuất', detail: 'Nhận lệnh đã phát hành, đối chiếu sản phẩm và serial tại trạm.' },
+      { team: 'Nhân viên kiểm tra chất lượng', detail: 'Báo công đoạn và serial đang kiểm tra lại khi tiến độ bị ảnh hưởng.' },
+    ],
+    tip: { title: 'Khi danh sách serial sai', detail: 'Kiểm tra điều kiện hủy lệnh rồi dùng serial mới cho lệnh thay thế. Serial của lệnh đã hủy vẫn định danh lịch sử của lệnh đó.' },
+  }],
+  ['Production Operator', {
+    icon: Factory,
+    summary: 'Ghi kết quả lắp ráp và đóng gói cho đúng serial trên lệnh đã phát hành.',
+    steps: [
+      { title: 'Chọn lệnh và serial',
+        detail: 'Mở lệnh đã phát hành, tìm và chọn mã serial trên sản phẩm. Xem trạm hiện tại trước khi nhập kết quả.',
+        shortcuts: [{ label: 'Xem lệnh đã phát hành', to: '/san-xuat?status=2', grants: ['Mes.View'] }] },
+      { title: 'Ghi kết quả tại trạm',
+        detail: 'Chọn PASS khi đạt hoặc FAIL khi cần làm lại. Sau khi lắp ráp đạt, bàn giao serial cho trạm kiểm tra. Chỉ đóng gói khi kiểm tra đã đạt.',
+        shortcuts: [{ label: 'Mở lệnh đang chạy', to: '/san-xuat?status=2', grants: ['Mes.View', 'Mes.Record'] }] },
+    ],
+    handoffs: [
+      { team: 'Điều độ sản xuất', detail: 'Gửi mã lệnh và serial nếu danh sách trên lệnh khác nhãn trên sản phẩm.' },
+      { team: 'Nhân viên kiểm tra chất lượng', detail: 'Nhận serial đã lắp ráp, ghi PASS trước khi chuyển sang đóng gói.' },
+    ],
+    tip: { title: 'Khi chưa nhận được xác nhận', detail: 'Dùng Đối chiếu UUID hoặc Gửi lại cùng UUID ngay trên lệnh để tránh tạo thêm lần thử.' },
+  }],
+  ['Quality Inspector', {
+    icon: ShieldCheck,
+    summary: 'Ghi kết quả kiểm tra, theo dõi lượt kiểm tra lại và đối chiếu chỉ số với lịch sử serial.',
+    steps: [
+      { title: 'Ghi kết quả kiểm tra',
+        detail: 'Mở lệnh đã phát hành và chọn serial ở công đoạn Kiểm tra. Ghi PASS hoặc FAIL theo kết quả thực tế. Serial FAIL ở lại công đoạn để kiểm tra lại.',
+        shortcuts: [{ label: 'Mở lệnh đã phát hành', to: '/san-xuat?status=2', grants: ['Mes.View', 'Mes.Inspect'] }] },
+      { title: 'Tra nguồn của chỉ số',
+        detail: 'Lọc kỳ, lệnh hoặc sản phẩm. Bấm tỷ lệ của công đoạn để xem các sự kiện dùng trong chỉ số, rồi mở serial để xem đầy đủ lần thử.',
+        shortcuts: [{ label: 'Mở báo cáo chất lượng', to: '/san-xuat/chat-luong', grants: ['Mes.View', 'Mes.Quality'] }] },
+    ],
+    handoffs: [
+      { team: 'Nhân viên sản xuất', detail: 'Bàn giao serial có kết quả PASS cho trạm đóng gói.' },
+      { team: 'Điều độ sản xuất', detail: 'Chia sẻ mã lệnh, mã serial và lần thử khi cần xử lý các lượt FAIL.' },
+    ],
+    tip: { title: 'Đọc đúng tỷ lệ', detail: 'FPY tính lượt đầu tiên của từng serial tại công đoạn. Tỷ lệ đạt theo lượt tính cả những lần kiểm tra lại.' },
   }],
 ])
 

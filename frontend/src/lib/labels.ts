@@ -6,6 +6,9 @@ const roleLabels: Record<string, string> = {
   'Warehouse Staff': 'Nhân viên kho',
   Accountant: 'Kế toán',
   Viewer: 'Người xem',
+  'Production Planner': 'Điều độ sản xuất',
+  'Production Operator': 'Nhân viên sản xuất',
+  'Quality Inspector': 'Nhân viên kiểm tra chất lượng',
 }
 
 export const roleLabel = (role: string) => roleLabels[role] ?? role
@@ -34,6 +37,11 @@ export function permissionLabel(permission: string) {
     'Pricing.ApproveDiscount': 'Duyệt báo giá chiết khấu trên 10%',
     'Pricing.Manage': 'Quản lý bảng giá và nhóm khách hàng',
     'Inventory.Plan': 'Thiết lập chính sách tồn kho và đề xuất nhập hàng',
+    'Mes.View': 'Xem lệnh và lịch sử sản xuất',
+    'Mes.Manage': 'Tạo, phát hành và hủy lệnh sản xuất',
+    'Mes.Record': 'Ghi kết quả lắp ráp và đóng gói',
+    'Mes.Inspect': 'Ghi kết quả kiểm tra chất lượng',
+    'Mes.Quality': 'Xem báo cáo chất lượng sản xuất',
   }
   if (special[permission]) return special[permission]
   const [module = '', action = ''] = permission.split('.')

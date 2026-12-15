@@ -1312,6 +1312,238 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MiniErp.Domain.Mes.ProductionEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempt")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Ingress")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(3)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Outcome")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset>("RecordedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SerialId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Stage")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("StationCode")
+                        .IsRequired()
+                        .HasMaxLength(13)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(13)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("RecordedAtUtc", "Id");
+
+                    b.HasIndex("SerialId", "OrderId");
+
+                    b.HasIndex("SerialId", "Sequence")
+                        .IsUnique();
+
+                    b.HasIndex("SerialId", "Stage", "Attempt")
+                        .IsUnique();
+
+                    b.ToTable("Events", "mes", t =>
+                        {
+                            t.HasCheckConstraint("CK_MesEvents_Payload", "[Ingress] IN ('api','csv') AND DATALENGTH([Ingress])=3 AND LEN([PayloadHash])=64 AND [PayloadHash] NOT LIKE '%[^0-9A-F]%'");
+
+                            t.HasCheckConstraint("CK_MesEvents_Position", "[Outcome] IN (1,2) AND [Attempt] BETWEEN 1 AND 100\nAND [Sequence] BETWEEN [Stage]-1+[Attempt] AND ([Stage]-1)*100+[Attempt]");
+
+                            t.HasCheckConstraint("CK_MesEvents_Station", "DATALENGTH([StationCode])=LEN([StationCode])\nAND (([Stage]=1 AND [StationCode]='ASSEMBLY-01') OR ([Stage]=2 AND [StationCode]='INSPECTION-01')\n  OR ([Stage]=3 AND [StationCode]='PACKAGING-01'))");
+
+                            t.HasCheckConstraint("CK_MesEvents_Time", "DATEPART(TZOFFSET,[OccurredAtUtc])=0 AND DATEPART(TZOFFSET,[RecordedAtUtc])=0");
+                        });
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Mes.ProductionOrder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTimeOffset?>("CancelledAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("CompletedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<int>("PlannedQuantity")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<DateTimeOffset?>("ReleasedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Sku")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint");
+
+                    b.Property<string>("UnitName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("RequestId")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "Id");
+
+                    b.ToTable("ProductionOrders", "mes", t =>
+                        {
+                            t.HasCheckConstraint("CK_MesOrders_PayloadHash", "LEN([PayloadHash])=64 AND [PayloadHash] NOT LIKE '%[^0-9A-F]%'");
+
+                            t.HasCheckConstraint("CK_MesOrders_Quantity", "[PlannedQuantity] BETWEEN 1 AND 1000");
+
+                            t.HasCheckConstraint("CK_MesOrders_State", "([Status]=1 AND [ReleasedAtUtc] IS NULL AND [CompletedAtUtc] IS NULL AND [CancelledAtUtc] IS NULL AND [CancellationReason] IS NULL)\nOR ([Status]=2 AND [ReleasedAtUtc] IS NOT NULL AND [CompletedAtUtc] IS NULL AND [CancelledAtUtc] IS NULL AND [CancellationReason] IS NULL)\nOR ([Status]=3 AND [ReleasedAtUtc] IS NOT NULL AND [CompletedAtUtc] IS NOT NULL AND [CancelledAtUtc] IS NULL AND [CancellationReason] IS NULL)\nOR ([Status]=4 AND [CompletedAtUtc] IS NULL AND [CancelledAtUtc] IS NOT NULL AND [CancellationReason] IS NOT NULL AND LEN([CancellationReason])>0)");
+
+                            t.HasCheckConstraint("CK_MesOrders_Time", "DATEPART(TZOFFSET,[CreatedAtUtc])=0\nAND ([ReleasedAtUtc] IS NULL OR (DATEPART(TZOFFSET,[ReleasedAtUtc])=0 AND [ReleasedAtUtc]>=[CreatedAtUtc]))\nAND ([CompletedAtUtc] IS NULL OR (DATEPART(TZOFFSET,[CompletedAtUtc])=0 AND [CompletedAtUtc]>=[ReleasedAtUtc]))\nAND ([CancelledAtUtc] IS NULL OR (DATEPART(TZOFFSET,[CancelledAtUtc])=0 AND [CancelledAtUtc]>=COALESCE([ReleasedAtUtc],[CreatedAtUtc])))");
+                        });
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Mes.ProductionSerial", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<DateTimeOffset?>("LastOccurredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte?>("LastOutcome")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTimeOffset?>("LastRecordedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("int");
+
+                    b.Property<byte>("Stage")
+                        .HasColumnType("tinyint");
+
+                    b.Property<int>("StageAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("OrderId", "Code");
+
+                    b.ToTable("Serials", "mes", t =>
+                        {
+                            t.HasCheckConstraint("CK_MesSerials_Code", "LEN([Code]) BETWEEN 1 AND 64 AND DATALENGTH([Code])=LEN([Code]) AND [Code] NOT LIKE '%[^A-Z0-9_./-]%'");
+
+                            t.HasCheckConstraint("CK_MesSerials_State", "[Stage] BETWEEN 1 AND 4 AND [StageAttempts] BETWEEN 0 AND 100\nAND [Sequence] BETWEEN [Stage]-1+[StageAttempts] AND ([Stage]-1)*100+[StageAttempts]\nAND (([Sequence]=0 AND [LastOutcome] IS NULL AND [LastOccurredAtUtc] IS NULL AND [LastRecordedAtUtc] IS NULL)\n  OR ([Sequence]>0 AND [LastOutcome] IS NOT NULL AND [LastOccurredAtUtc] IS NOT NULL AND [LastRecordedAtUtc] IS NOT NULL\n    AND DATEPART(TZOFFSET,[LastOccurredAtUtc])=0 AND DATEPART(TZOFFSET,[LastRecordedAtUtc])=0\n    AND (([LastOutcome]=1 AND [Stage]>1 AND [StageAttempts]=0) OR ([LastOutcome]=2 AND [Stage]<4 AND [StageAttempts]>0))))");
+                        });
+                });
+
             modelBuilder.Entity("MiniErp.Domain.Orders.CustomerGroup", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2564,6 +2796,46 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
                     b.Navigation("Document");
                 });
 
+            modelBuilder.Entity("MiniErp.Domain.Mes.ProductionEvent", b =>
+                {
+                    b.HasOne("MiniErp.Infrastructure.Auth.ErpUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Mes.ProductionSerial", null)
+                        .WithMany()
+                        .HasForeignKey("SerialId", "OrderId")
+                        .HasPrincipalKey("Id", "OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Mes.ProductionOrder", b =>
+                {
+                    b.HasOne("MiniErp.Infrastructure.Auth.ErpUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MiniErp.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Mes.ProductionSerial", b =>
+                {
+                    b.HasOne("MiniErp.Domain.Mes.ProductionOrder", null)
+                        .WithMany("Serials")
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MiniErp.Domain.Orders.CustomerGroup", b =>
                 {
                     b.HasOne("MiniErp.Infrastructure.Auth.ErpUser", null)
@@ -2784,6 +3056,11 @@ namespace MiniErp.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("MiniErp.Domain.Inventory.StockDocument", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("MiniErp.Domain.Mes.ProductionOrder", b =>
+                {
+                    b.Navigation("Serials");
                 });
 
             modelBuilder.Entity("MiniErp.Domain.Orders.CustomerGroup", b =>

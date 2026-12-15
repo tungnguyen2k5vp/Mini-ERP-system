@@ -23,7 +23,7 @@ public sealed class SecurityBoundaryTests(ErpFixture fixture)
     [SqlServerFact]
     public async Task Provisioned_runtime_can_calculate_report_prices_without_schema_or_financial_write_permissions()
     {
-        var provisioner = Path.GetFullPath("../../../../../../deploy/provision-runtime.sh", AppContext.BaseDirectory);
+        var provisioner = Path.Combine(AppContext.BaseDirectory, "provision-runtime.sh");
         var grants = string.Join('\n', File.ReadLines(provisioner).Where(line => line.StartsWith("GRANT ", StringComparison.Ordinal)))
             .Replace(" TO minierp_app;", " TO [MiniErp_RuntimeRegression];", StringComparison.Ordinal);
         await using var sql = new SqlConnection(Environment.GetEnvironmentVariable("ConnectionStrings__Erp"));

@@ -103,6 +103,7 @@ jobs:
           touch artifacts/browser-start
           cd frontend
           npx --no-install playwright test --reporter=line,html
+          npm run test:mes:a11y
       - name: Verify Compose, SQL runtime permissions and same-origin login
         env:
           ERP_WEB_PORT: '5198'

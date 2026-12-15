@@ -9,5 +9,6 @@
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
     <Using Include="Xunit" />
+    <None Include="../../../deploy/provision-runtime.sh" Link="provision-runtime.sh" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

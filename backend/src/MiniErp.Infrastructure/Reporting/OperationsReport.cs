@@ -212,12 +212,12 @@ public sealed class OperationsReport(ErpDbContext db, TimeProvider clock)
         await sql.OpenAsync(ct);
         await using var read = await sql.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         grants ??= [];
-        const string predicate = " FROM audit.AuditLogs a LEFT JOIN auth.Users u ON u.Id=a.UserId LEFT JOIN orders.Orders o ON a.Entity='Order' AND o.Id=TRY_CONVERT(int,a.EntityId) WHERE a.TimestampUtc>=@From AND a.TimestampUtc<@Until AND (@Search IS NULL OR CHARINDEX(@Search,a.Action)>0 OR CHARINDEX(@Search,a.Entity)>0 OR CHARINDEX(@Search,a.CorrelationId)>0 OR CHARINDEX(@Search,u.DisplayName)>0 OR CHARINDEX(@Search,a.EntityId)>0) AND (@Actor IS NULL OR CHARINDEX(@Actor,u.DisplayName)>0) AND (@Entity IS NULL OR a.Entity=@Entity) ";
-        const string source = "CASE WHEN a.Entity='PriceList' AND @Pricing=1 THEN '/bang-gia/' WHEN a.Entity='Quotation' AND @Sales=1 THEN '/bao-gia/' WHEN a.Entity='Order' AND o.Kind=1 AND @Purchasing=1 THEN '/mua-hang/' WHEN a.Entity='Order' AND o.Kind=2 AND @Sales=1 THEN '/ban-hang/' WHEN a.Entity='StockDocument' AND @Inventory=1 THEN '/ton-kho/chung-tu/' WHEN a.Entity='Product' AND @Catalog=1 THEN '/san-pham/' WHEN a.Entity='Customer' AND @Catalog=1 THEN '/khach-hang/' WHEN a.Entity='Supplier' AND @Catalog=1 THEN '/nha-cung-cap/' ELSE NULL END";
-        using var result = await sql.QueryMultipleAsync(new CommandDefinition("SELECT COUNT(*)" + predicate + ";SELECT a.Id,a.TimestampUtc,COALESCE(u.DisplayName,N'Hệ thống') Actor,a.Action,a.Entity,a.EntityId,a.Result,a.CorrelationId,a.Before,a.After,a.ChangedFields,a.Reason,a.RequestId,(" + source + ")+a.EntityId SourceHref" + predicate + "ORDER BY a.TimestampUtc DESC,a.Id DESC OFFSET @Offset ROWS FETCH NEXT @Size ROWS ONLY;",
+        const string predicate = " FROM audit.AuditLogs a LEFT JOIN auth.Users u ON u.Id=a.UserId LEFT JOIN orders.Orders o ON a.Entity='Order' AND o.Id=TRY_CONVERT(int,a.EntityId) LEFT JOIN mes.Events me ON a.Entity='MesEvent' AND me.Id=TRY_CONVERT(uniqueidentifier,a.EntityId) WHERE a.TimestampUtc>=@From AND a.TimestampUtc<@Until AND (@Search IS NULL OR CHARINDEX(@Search,a.Action)>0 OR CHARINDEX(@Search,a.Entity)>0 OR CHARINDEX(@Search,a.CorrelationId)>0 OR CHARINDEX(@Search,u.DisplayName)>0 OR CHARINDEX(@Search,a.EntityId)>0) AND (@Actor IS NULL OR CHARINDEX(@Actor,u.DisplayName)>0) AND (@Entity IS NULL OR a.Entity=@Entity) ";
+        const string source = "CASE WHEN a.Entity='MesEvent' AND @Mes=1 THEN '/san-xuat/serial/' WHEN a.Entity='MesOrder' AND @Mes=1 THEN '/san-xuat/lenh/' WHEN a.Entity='PriceList' AND @Pricing=1 THEN '/bang-gia/' WHEN a.Entity='Quotation' AND @Sales=1 THEN '/bao-gia/' WHEN a.Entity='Order' AND o.Kind=1 AND @Purchasing=1 THEN '/mua-hang/' WHEN a.Entity='Order' AND o.Kind=2 AND @Sales=1 THEN '/ban-hang/' WHEN a.Entity='StockDocument' AND @Inventory=1 THEN '/ton-kho/chung-tu/' WHEN a.Entity='Product' AND @Catalog=1 THEN '/san-pham/' WHEN a.Entity='Customer' AND @Catalog=1 THEN '/khach-hang/' WHEN a.Entity='Supplier' AND @Catalog=1 THEN '/nha-cung-cap/' ELSE NULL END";
+        using var result = await sql.QueryMultipleAsync(new CommandDefinition("SELECT COUNT(*)" + predicate + ";SELECT a.Id,a.TimestampUtc,COALESCE(u.DisplayName,N'Hệ thống') Actor,a.Action,a.Entity,a.EntityId,a.Result,a.CorrelationId,a.Before,a.After,a.ChangedFields,a.Reason,a.RequestId,(" + source + ")+CASE WHEN a.Entity='MesEvent' THEN LOWER(CONVERT(nvarchar(36),me.SerialId)) ELSE a.EntityId END SourceHref" + predicate + "ORDER BY a.TimestampUtc DESC,a.Id DESC OFFSET @Offset ROWS FETCH NEXT @Size ROWS ONLY;",
             Bounds(start,end,new { Search=string.IsNullOrWhiteSpace(search)?null:search.Trim(), Actor=string.IsNullOrWhiteSpace(actor)?null:actor.Trim(), Entity=string.IsNullOrWhiteSpace(entity)?null:entity.Trim(), Offset=(page-1)*size,Size=size,
                 Pricing=grants.Contains(Permissions.ViewSales) || grants.Contains(Permissions.ManagePricing),
-                Purchasing=grants.Contains(Permissions.ViewPurchasing),Sales=grants.Contains(Permissions.ViewSales),Inventory=grants.Contains(Permissions.ViewInventory),Catalog=grants.Contains(Permissions.ViewCatalog) }),read,cancellationToken:ct));
+                Purchasing=grants.Contains(Permissions.ViewPurchasing),Sales=grants.Contains(Permissions.ViewSales),Inventory=grants.Contains(Permissions.ViewInventory),Catalog=grants.Contains(Permissions.ViewCatalog),Mes=grants.Contains(Permissions.ViewMes) }),read,cancellationToken:ct));
         var total=await result.ReadSingleAsync<int>();
         var rows=(await result.ReadAsync<AuditRow>()).AsList();
         await read.CommitAsync(ct);
@@ -226,12 +226,15 @@ public sealed class OperationsReport(ErpDbContext db, TimeProvider clock)
         if (!grants.Contains(Permissions.ViewFinance) && !grants.Contains(Permissions.ApproveSales) && !grants.Contains(Permissions.ChangeCreditLimit)) hidden.Add("creditLimit");
         return new(rows.Select(row =>
         {
-            var canReadValues = row.Entity is "InventoryPolicy" or "PlanningBatch" ? grants.Contains(Permissions.ViewInventory) :
+            var isMes = row.Entity is "MesOrder" or "MesEvent";
+            var canReadValues = isMes ? grants.Contains(Permissions.ViewMes) :
+                row.Entity is "InventoryPolicy" or "PlanningBatch" ? grants.Contains(Permissions.ViewInventory) :
                 row.Entity == "PriceList" ? grants.Contains(Permissions.ViewSales) || grants.Contains(Permissions.ManagePricing) :
                 row.Entity == "CustomerGroup" ? grants.Contains(Permissions.ManagePricing) :
                 row.Entity == "Quotation" ? grants.Contains(Permissions.ViewSales) :
                 grants.Contains(Permissions.ViewCatalog) || row.Entity is not ("Product" or "Customer" or "Supplier" or "Category" or "Unit" or "Warehouse" or "PaymentMethod");
             return row with { Before = canReadValues ? FilterAudit(row.Before, hidden) : null, After = canReadValues ? FilterAudit(row.After, hidden) : null,
+                Reason = isMes && !canReadValues ? null : row.Reason,
                 ChangedFields = !canReadValues ? "[]" : row.ChangedFields is null ? null : JsonSerializer.Serialize((JsonSerializer.Deserialize<string[]>(row.ChangedFields) ?? []).Where(field => !hidden.Contains(field))) };
         }).ToArray(),page,size,total);
     }

@@ -5,14 +5,19 @@ import { useDebouncedValue } from '../lib/use-debounced-value'
 import { Button } from './ui/button'
 import './product-autocomplete.css'
 
-export type ProductChoice = {
+type ProductIdentity = {
   id: string; sku: string; name: string; unitName: string; unitId: string; isActive: boolean
+}
+
+export type ProductChoice = ProductIdentity & {
   purchasePrice: number | null; salePrice: number
 }
 
-export function ProductAutocomplete({ id, value, initialLabel = '', endpoint, onChange, excludedIds = [], invalid = false }: {
+export function ProductAutocomplete<T extends ProductIdentity = ProductChoice>({
+  id, value, initialLabel = '', endpoint, onChange, excludedIds = [], invalid = false, required = true, disabled = false,
+}: {
   id: string; value: string; initialLabel?: string; endpoint: string
-  onChange: (product: ProductChoice | null) => void; excludedIds?: string[]; invalid?: boolean
+  onChange: (product: T | null) => void; excludedIds?: string[]; invalid?: boolean; required?: boolean; disabled?: boolean
 }) {
   const [text, setText] = useState(value ? initialLabel : '')
   const [lastValue, setLastValue] = useState(value)
@@ -22,24 +27,27 @@ export function ProductAutocomplete({ id, value, initialLabel = '', endpoint, on
   }
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
-  const [open, setOpen] = useState(false)
+  const [expanded, setOpen] = useState(false)
+  const open = expanded && !disabled
   const [active, setActive] = useState(-1)
   const input = useRef<HTMLInputElement>(null)
   const term = useDebouncedValue(search, 350)
   const query = useQuery({
     queryKey: ['product-search', endpoint, term, page],
-    queryFn: ({ signal }) => api<Page<ProductChoice>>(endpoint + (endpoint.includes('?') ? '&' : '?') +
+    queryFn: ({ signal }) => api<Page<T>>(endpoint + (endpoint.includes('?') ? '&' : '?') +
       new URLSearchParams({ search: term, page: String(page), pageSize: '25' }), { signal }),
     enabled: open,
     staleTime: 30_000,
     retry: false,
   })
-  useEffect(() => { input.current?.setCustomValidity(value ? '' : 'Chọn sản phẩm từ danh sách kết quả.') }, [value])
+  useEffect(() => {
+    input.current?.setCustomValidity(value || (!required && !text.trim()) ? '' : 'Chọn sản phẩm từ danh sách kết quả.')
+  }, [required, text, value])
   const waiting = search !== term || query.isPending
   const rows = waiting || query.isError ? [] : query.data?.items.filter(row => !excludedIds.includes(row.id) || row.id === value) ?? []
   const cursor = Math.min(active, rows.length - 1)
   const listId = id + '-results'
-  function select(product: ProductChoice) {
+  function select(product: T) {
     setLastValue(product.id)
     setText(product.sku + ' · ' + product.name)
     onChange(product)
@@ -48,7 +56,7 @@ export function ProductAutocomplete({ id, value, initialLabel = '', endpoint, on
   return <div className="product-lookup" onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
   }}>
-    <input id={id} ref={input} role="combobox" autoComplete="off" required maxLength={180}
+    <input id={id} ref={input} role="combobox" autoComplete="off" required={required} disabled={disabled} maxLength={180}
       aria-autocomplete="list" aria-expanded={open} aria-controls={open ? listId : undefined}
       aria-activedescendant={open && cursor >= 0 ? listId + '-' + cursor : undefined}
       aria-describedby={id + '-hint'} aria-invalid={invalid} value={text}

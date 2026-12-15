@@ -1,5 +1,9 @@
 # API
 
+## MES and quality
+
+`/api/v1/mes` adds serial production orders, station results, atomic CSV import, event recovery by UUID, serial history and period quality reports. Every route requires `Mes.View`; commands and station writes add their dedicated grants. [Complete API contract](MES_API.md) · [Role guide](MES_GUIDE.md) · [Verification](MES_VERIFICATION.md)
+
 ## V3 assistant
 
 All routes use `/api/v1/assistant` and an active bearer session. Responses use `Cache-Control: no-store`. [Assistant design and verification](V3_MILESTONE_F.md) · [Permissions](API_PERMISSION_MATRIX.md)

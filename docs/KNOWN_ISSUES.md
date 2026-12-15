@@ -1,5 +1,8 @@
 # Known issues and verification boundaries
 
+- MES có ba công đoạn cố định và tối đa100 lượt/công đoạn,1.000serial/lệnh,500event/lô. Chưa có route cấu hình, rework quay lại bước đã PASS, BOM/MRP hoặc tự ghi kho/tài chính. Trạm hiện là UI/API giả lập; thiết bị PLC/scanner thật và tải MES đồng thời lớn chưa được kiểm chứng. [Quy tắc](MES_API.md).
+- Firefox159 trên Windows crash khi Axe chạy trong worker của chuỗi MES dài. Runner độc lập dùng cùng browser/rules đã qua desktop/mobile trên cả ba engine và tích hợp CI; functional MES vẫn chạy ba engine. Native date input có thể theo locale hệ điều hành, nên kỳ đã áp dụng được diễn giải riêng theo ngày Việt Nam. [Bằng chứng](MES_VERIFICATION.md).
+
 - Browser results are scoped by flow and engine in the [test report](TEST_REPORT.md). Manual screen reader, physical barcode scanner and branded Safari hardware testing are still open. Native date controls follow the browser locale.
 - Sales orders with pre-migration fulfillment lines have immutable document-level cost amounts. These orders retain the legacy return-cost policy. Full historical per-SKU COGS attribution is unavailable, and the cost exception check requires complete line snapshots.
 - Stock reconciliation compares current state. Historical low-stock status uses the current catalog minimum. V3 quotations/pricing, planning, units, lots, BI and the read-only assistant are implemented; see the [V3 acceptance plan](UPGRADE_V3_PLAN.md) for exact rules and limits.

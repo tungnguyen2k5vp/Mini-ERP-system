@@ -55,6 +55,7 @@ public sealed class ErpDbContext(DbContextOptions<ErpDbContext> options)
         LotModel.Configure(model);
         BarcodeModel.Configure(model);
         MiniErp.Infrastructure.Assistant.AssistantModel.Configure(model);
+        MiniErp.Infrastructure.Mes.MesModel.Configure(model);
         FinanceModel.Configure(model);
         model.Entity<ErpUser>(user =>
         {

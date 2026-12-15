@@ -1,5 +1,13 @@
 # Project status
 
+## Playwright/UI audit · 2 December 2026
+
+Audit trên DB QA mới đạt 106/107 E2E lần đầu; ca login operator WebKit còn lại đạt 3/3 khi chạy riêng, nguyên nhân chưa chốt. MES 36/36 WCAG/overflow và 29 lượt Axe bổ sung đạt; build backend/frontend và lint đạt. Đã xác nhận mất ghi chú chưa lưu khi rời form đơn mua/phiếu kho, mất trạng thái đối chiếu CSV khi rời trang và nhãn sản phẩm MES không khôi phục từ URL. Chưa sửa mã ứng dụng trong lượt audit. Ưu tiên củng cố nhập liệu và mobile trước tính năng mới. [Báo cáo, cách tái hiện và lộ trình](QA_REVIEW_20261202.md).
+
+## MES và chất lượng · 30 November 2026
+
+MES đã hoàn tất phạm vi local trên nhánh `feature/mes-quality`: lệnh theo serial, ba công đoạn, trạm giả lập, CSV nguyên tử, lịch sử và FPY/pass theo lượt/WIP lịch sử. Preview ở migration 14; diễn tập restore 13→14 giữ nguyên fingerprints mọi bảng nghiệp vụ cũ. Đạt 27 unit + 143 integration/application (1 capacity opt-in skip), 9/9 kịch bản MES trên ba engine và 36/36 WCAG/overflow desktop/mobile. Cả 98 ca ERP cũ có lượt đạt qua các run/rerun đã lưu; runtime SQL và demo replay đạt. [Bằng chứng và giới hạn](MES_VERIFICATION.md) · [Tiến độ](MES_IMPLEMENTATION_PLAN.md) · [Hướng dẫn](MES_GUIDE.md).
+
 ## V3 · 29 November 2026
 
 Milestones A–G are delivered locally through migration 13. F adds the read-only assistant with private history, permission-bound sources and strict provider limits; the real provider stays disabled/unconfigured. Its reviewed run passed 24 unit + 131 integration/application (one capacity opt-in skipped), nine browser cases and desktop/mobile review. G adds a tested order-ID security fix, history-preserving recovery/upgrade rehearsals, runtime-grant checks, zero-advisory dependency scans, local read measurements, separate production templates and portfolio updates including 50 detailed V3 interview questions. The final browser regression passed **98/98** (40 Chromium, 29 Firefox, 29 WebKit). Hardware scanner/camera/printer, real AI provider and actual production TLS/container behavior remain unverified. [G evidence and boundaries](V3_MILESTONE_G.md) · [F](V3_MILESTONE_F.md) · [E](V3_MILESTONE_E.md) · [D](V3_MILESTONE_D.md) · [C](V3_MILESTONE_C.md) · [A](V3_MILESTONE_A.md) · [B](V3_MILESTONE_B.md).

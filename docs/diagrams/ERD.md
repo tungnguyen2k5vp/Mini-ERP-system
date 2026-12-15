@@ -2,6 +2,38 @@
 
 ~~~mermaid
 erDiagram
+    MES_PRODUCTION_ORDERS {
+        int Id PK
+        uniqueidentifier RequestId UK
+        uniqueidentifier CreatedBy FK
+        uniqueidentifier ProductId FK
+        byte Status
+        rowversion Version
+    }
+    MES_SERIALS {
+        uniqueidentifier Id PK
+        int OrderId FK
+        varchar Code UK
+        byte Stage
+        int Sequence
+        rowversion Version
+    }
+    MES_EVENTS {
+        uniqueidentifier Id PK
+        uniqueidentifier SerialId FK
+        int OrderId FK
+        uniqueidentifier ActorId FK
+        byte Stage
+        int Attempt
+        int Sequence
+        datetimeoffset OccurredAtUtc
+        datetimeoffset RecordedAtUtc
+    }
+    PRODUCTS ||--o{ MES_PRODUCTION_ORDERS : manufactured_as
+    USERS ||--o{ MES_PRODUCTION_ORDERS : creates
+    MES_PRODUCTION_ORDERS ||--|{ MES_SERIALS : reserves
+    MES_SERIALS ||--o{ MES_EVENTS : records
+    USERS ||--o{ MES_EVENTS : submits
     PAYMENT_REVERSALS {
         bigint Id PK
         bigint PaymentId FK,UK
@@ -136,3 +168,5 @@ Audit attribution retains the user identifier in the historical record. SQL Serv
 Successful audit events supply maker attribution and document history through Entity/EntityId, with an Entity/EntityId/Id index. No historical creator is inferred when attribution is absent. Create hashes identify original input across edits; old draft contents are not retained for restoration.
 
 The diagram focuses on business links. Lookup kinds form part of the applicable composite foreign keys. Quotation and order lines retain commercial snapshots. Lot balances and lot movements supplement aggregate stock and costing. Assistant records carry a separate owner-bound lifecycle under migration 13. [Database design](../DATABASE_DESIGN.md)
+
+Migration 14 adds production orders, globally unique serial codes and append-only station events under the `mes` schema. The event foreign key `(SerialId, OrderId)` references `Serials(Id, OrderId)`. Unique indexes on `(SerialId, Sequence)` and `(SerialId, Stage, Attempt)` preserve the order and numbering of attempts. Production orders retain the product SKU, name and unit name captured at creation. [MES API and data rules](../MES_API.md)

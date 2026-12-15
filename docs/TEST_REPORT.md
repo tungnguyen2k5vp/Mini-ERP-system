@@ -1,5 +1,11 @@
 # Test report
 
+## MES · 30 November 2026
+
+The MES slice uses migration 14 and an isolated SQL Server database. `dotnet test MiniErp.sln --no-build --no-restore --logger trx --results-directory .work/mes/full-sql` completed with **Passed: 27, Failed: 0, Skipped: 0** for unit tests and **Passed: 143, Failed: 0, Skipped: 1** for integration/application tests; the skip is the opt-in 100k product capacity test. The final exact MES filter completed **3 unit + 10 integration, 0 failed, 0 skipped**, including JSON/CSV 1 MiB limits. Debug and Release builds passed with 0 warnings/errors; EF found no pending model changes. [Detailed evidence and boundaries](MES_VERIFICATION.md).
+
+The demo imported 25 events once and replayed 25 duplicates: 7 completed, 3 WIP, Inspection FPY 75% and per-attempt pass 77.7778%. COPY_ONLY restore and migration 13→14 preserved every prior business-table fingerprint. Runtime grants allowed valid MES operations and rejected nine prohibited operations before rollback cleanup. Frontend lint/typecheck/10 Vitest/production build passed. MES functional tests passed **9/9** across three engines; the independent WCAG 2.0/2.1 A/AA and overflow runner passed **36/36** at 1280/390 px. All **98 distinct existing ERP browser cases** have passing evidence across the initial run and reruns: 40 Chromium, 29 Firefox, 29 WebKit. The initial planning SQL timeout and a quotation-test state synchronization race remain recorded; this is not a new uninterrupted 98/98 run. [Exact runs, fixes and evidence](MES_VERIFICATION.md).
+
 ## GitHub merge verification · 30 November 2026
 
 The first V3 GitHub run [46222740430](https://github.com/tungnguyen2k5vp/Mini-ERP-system/actions/runs/46222740430) passed the Release build, **24 unit + 132 SQL integration tests** (one capacity opt-in skipped), frontend checks and **98 browser cases**, then failed the Compose runtime dashboard read with HTTP 500. This is a failed overall CI run, not a completed release pass.

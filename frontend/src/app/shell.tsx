@@ -1,5 +1,5 @@
 import { BookOpen, Boxes, Building2, ChevronRight, ClipboardList, CreditCard, FileText, History, LogOut, Menu, Package, Ruler,
-  ShieldCheck, Tags, UserRound, UsersRound, Warehouse, X, LayoutDashboard, ShoppingCart, Truck, ChartNoAxesCombined, Search } from 'lucide-react'
+  ShieldCheck, Tags, UserRound, UsersRound, Warehouse, X, LayoutDashboard, ShoppingCart, Truck, ChartNoAxesCombined, Search, Factory } from 'lucide-react'
 import { Suspense, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { Brand } from '../components/brand'
@@ -21,6 +21,10 @@ const navigation = [
     { name: 'Công nợ & thanh toán', path: '/tai-chinh', icon: CreditCard, permission: 'Finance.View' },
     { name: 'Báo cáo tồn kho', path: '/bao-cao', icon: ChartNoAxesCombined, permission: 'Reports.View&Inventory.View' },
     { name: 'Phân tích quản trị', path: '/phan-tich', icon: ChartNoAxesCombined, permission: 'Reports.View&Sales.View|Reports.View&Purchasing.View|Reports.View&Inventory.View' },
+  ] },
+  { group: 'Sản xuất', items: [
+    { name: 'Lệnh sản xuất', path: '/san-xuat', icon: Factory, permission: 'Mes.View' },
+    { name: 'Chất lượng sản xuất', path: '/san-xuat/chat-luong', icon: ClipboardList, permission: 'Mes.View&Mes.Quality' },
   ] },
   { group: 'Kho vận', items: [
     { name: 'Hoạch định tồn kho', path: '/hoach-dinh-ton-kho', icon: ClipboardList, permission: 'Inventory.View' },
@@ -110,12 +114,14 @@ export function AppShell({ profile }: { profile: Profile }) {
 }
 
 function Navigation({ profile, onNavigate }: { profile: Profile; onNavigate?: () => void }) {
+  const { pathname } = useLocation()
   return <nav className="side-nav" aria-label="Điều hướng chính">
     {navigation.map(section => {
       const items = section.items.filter(item => !item.permission || item.permission.split('|').some(option => option.split('&').every(grant => profile.permissions.includes(grant))))
       return items.length > 0 && <div className="side-group" key={section.group}>
         <p>{section.group}</p>
-        {items.map(item => <NavLink key={item.path} to={item.path} onClick={onNavigate} end={item.path === '/ton-kho'}>
+        {items.map(item => <NavLink key={item.path} to={item.path} onClick={onNavigate}
+          end={item.path === '/ton-kho' || (item.path === '/san-xuat' && pathname === '/san-xuat/chat-luong')}>
           <item.icon size={18} aria-hidden /> {item.name}
         </NavLink>)}
       </div>

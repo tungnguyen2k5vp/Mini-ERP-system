@@ -1,7 +1,7 @@
 ﻿import { defineConfig, devices } from '@playwright/test'
 
 const crossEngineSpecs = ['p0-reconciliation', 'document-workflow', 'credit-finance', 'technical-hardening', 'quotations',
-  'pricing', 'planning', 'unit-conversion', 'lots', 'barcodes', 'bi', 'assistant'].map(spec => '**/' + spec + '.spec.ts')
+  'pricing', 'planning', 'unit-conversion', 'lots', 'barcodes', 'bi', 'assistant', 'mes'].map(spec => '**/' + spec + '.spec.ts')
 
 export default defineConfig({
   testDir: './e2e',

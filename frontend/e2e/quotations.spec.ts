@@ -27,7 +27,10 @@ test('quotation approval and conversion create a linked sales draft with the agr
     const response = page.waitForResponse(response => response.request().method() === 'POST' && /\/quotations\/\d+\//.test(response.url()))
     page.once('dialog', dialog => void dialog.accept())
     await page.getByRole('button', { name, exact: true }).click()
-    expect((await response).status()).toBe(200)
+    const committed = await response
+    expect(committed.status()).toBe(200)
+    // Wait for the completed command before typing the next action's reason; onSuccess clears the prior reason.
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0)
   }
   const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
   expect(axe.violations).toEqual([])

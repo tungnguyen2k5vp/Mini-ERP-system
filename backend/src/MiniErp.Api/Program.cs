@@ -27,12 +27,17 @@ using MiniErp.Infrastructure.Reporting;
 using MiniErp.Application.Assistant;
 using MiniErp.Infrastructure.Assistant;
 using MiniErp.Api.Assistant;
+using MiniErp.Api.Mes;
+using MiniErp.Infrastructure.Mes;
+using Microsoft.AspNetCore.Http.Features;
 
 var commands = new[] { "--migrate", "--seed", "--provision-admin" };
-var builder = WebApplication.CreateBuilder(args.Where(arg => !commands.Contains(arg)).ToArray());
+var builder = WebApplication.CreateBuilder(args.Where(arg => !commands.Contains(arg) && arg != "--tungos-initialize").ToArray());
 TrustedProxy.Configure(builder.Services, builder.Configuration);
 var connection = builder.Configuration.GetConnectionString("Erp")
     ?? throw new InvalidOperationException("Set ConnectionStrings__Erp to the MiniErp SQL Server database.");
+
+var tungOsTest = TungOsTestHost.Configure(builder, args, connection);
 
 builder.Services.AddDbContext<ErpDbContext>(options => options.UseSqlServer(connection));
 builder.Services.AddSingleton(TimeProvider.System);
@@ -85,6 +90,8 @@ builder.Services.AddHttpClient<AssistantProvider>(client => client.Timeout = Tim
 builder.Services.AddScoped<AssistantService>();
 builder.Services.AddSingleton<AssistantDispatch>();
 builder.Services.AddScoped<IAssistantEvidence, AssistantEvidence>();
+builder.Services.AddScoped<MesService>();
+builder.Services.AddScoped<MesReport>();
 builder.Services.AddScoped<ProductWorkbook>();
 builder.Services.AddSingleton<AccessTokenIssuer>();
 builder.Services.AddOptions<AuthSettings>().BindConfiguration("Auth")
@@ -150,6 +157,11 @@ builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("sql-server", t
 
 var app = builder.Build();
 _ = app.Services.GetRequiredService<OrderApprovalPolicy>();
+if (tungOsTest?.Initialize == true)
+{
+    await tungOsTest.InitializeAsync(app, connection);
+    return;
+}
 if (args.Any(commands.Contains))
 {
     await using var scope = app.Services.CreateAsyncScope();
@@ -188,6 +200,13 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.Use(async (http, next) =>
 {
+    if (HttpMethods.IsPost(http.Request.Method) && http.Request.Path.StartsWithSegments("/api/v1/mes"))
+    {
+        var sizeLimit = http.Features.Get<IHttpMaxRequestBodySizeFeature>();
+        if (sizeLimit is { IsReadOnly: false }) sizeLimit.MaxRequestBodySize = MesCsv.MaximumBytes;
+        if (http.Request.ContentLength > MesCsv.MaximumBytes)
+            throw new BadHttpRequestException("MES request exceeds the limit.", StatusCodes.Status413PayloadTooLarge);
+    }
     http.Response.OnStarting(() =>
     {
         http.Response.Headers["X-Correlation-ID"] = http.TraceIdentifier;
@@ -235,6 +254,7 @@ api.MapFinance();
 api.MapOperationsReports();
 api.MapBiReports();
 api.MapAssistant();
+api.MapMes();
 
 await app.RunAsync();
 

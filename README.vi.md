@@ -2,6 +2,8 @@
 
 Ứng dụng vận hành doanh nghiệp phân phối dùng ASP.NET Core 10, SQL Server 2022 và React/TypeScript. Từ đơn đã duyệt, mở phiếu nhập hoặc xuất, biến động kho, hóa đơn nội bộ và phân bổ thu chi. V3 đã bàn giao cục bộ các mốc A–G đến migration 13; hồi quy cuối đạt 98/98 trên ba trình duyệt. Provider AI thật và triển khai production chưa được kiểm chứng. [README tiếng Anh](README.md) · [Các mốc V3](docs/UPGRADE_V3_PLAN.md) · [Kết quả kiểm thử](docs/TEST_REPORT.md)
 
+Phần MES bổ sung migration 14 cho sản xuất theo serial và báo cáo chất lượng. [Kiểm chứng MES](docs/MES_VERIFICATION.md) ghi riêng kết quả và phạm vi.
+
 ## Quy trình đã triển khai
 
 | Nghiệp vụ | Thao tác để thử |
@@ -12,6 +14,7 @@
 | Mã vạch, lô và hạn dùng | Gắn mã vạch với quy cách đã chốt, nhập mã hoặc quét kiểu bàn phím. Theo dõi luồng lô qua nhập, xuất, chuyển, trả và đảo. FEFO chọn lô vật lý, giá vốn tiếp tục dùng bình quân. [D](docs/V3_MILESTONE_D.md) |
 | Phân tích quản trị | Xem đơn lập trong kỳ, doanh thu ghi nhận, thực thu, hiệu suất nhà cung cấp và vòng quay kho. Mở chứng từ đúng quyền và xuất Excel theo bộ lọc đang áp dụng. [E](docs/V3_MILESTONE_E.md) |
 | Trợ lý ERP chỉ đọc | Tra tài liệu và xem lịch sử theo quyền. Bản xem trước đang tắt dịch vụ AI. Kiểm thử tích hợp dùng phản hồi HTTP mô phỏng để kiểm tra bảng số liệu, liên kết nguồn và hành vi của trợ lý khi gọi dịch vụ. [F](docs/V3_MILESTONE_F.md) |
+| Sản xuất và chất lượng | Tạo và phát hành lệnh theo serial, ghi Lắp ráp → Kiểm tra → Đóng gói, nhập CSV nguyên tử, đối chiếu UUID khi gửi lại. Xem FPY, tỷ lệ PASS theo lượt và WIP lịch sử. [Hướng dẫn](docs/MES_GUIDE.md) · [Demo](docs/MES_DEMO.md) |
 
 Khi duyệt đơn bán, MiniErp so sánh tổng nợ hóa đơn và cam kết chưa giao với hạn mức của khách hàng. Hạn mức 0 là không giới hạn. Người có quyền duyệt vượt mức phải ghi lý do. Kế toán được cấp quyền đảo phiếu có thể sửa sai khoản thu, chi hoặc hoàn tiền và tra tác động trên sao kê theo ngày. [Quy tắc tài chính](docs/FINANCE.md)
 
